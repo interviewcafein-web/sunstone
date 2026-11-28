@@ -26,6 +26,8 @@
     "db:sync-placements": "tsx --env-file=.env.local scripts/sync-placements.ts"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/notionists": "^9.4.2",
     "@neondatabase/serverless": "^1.2.0",
     "@react-pdf/renderer": "^4.9.0",
     "@tailwindcss/vite": "^4.1.3",

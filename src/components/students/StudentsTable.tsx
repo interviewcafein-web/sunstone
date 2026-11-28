@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowDown, CalendarCheck, ClipboardCheck, Crown, Award } from 'lucide-react';
 
-import { Avatar } from '@/components/common/Avatar';
+import { StudentPhoto } from '@/components/common/StudentPhoto';
+import { photoOf } from '@/lib/students/photo';
 import { PlatformLogo } from '@/components/profile/PlatformLogo';
 import { Sparkline, TrendDelta } from '@/components/common/Sparkline';
 import { Medal } from '@/components/students/Medal';
@@ -14,7 +15,7 @@ import type { StudentMetrics } from '@/lib/assessments';
 import { scoreFill, scoreTone } from '@/lib/assessments';
 import type { Student } from '@/lib/students/types';
 import { zoneById, type ZoneResult } from '@/lib/students/zones';
-import type { SortKey } from '@/routes/index';
+import type { SortKey } from '@/routes/students';
 import { cn } from '@/lib/utils';
 import { cohortLabel } from '@/lib/cohorts';
 
@@ -47,13 +48,6 @@ interface StudentsTableProps {
   sort: SortKey;
   onSort: (sort: SortKey) => void;
 }
-
-// Top three rows get a faint medal tint when the table is ranked by total.
-const PODIUM_TINT = [
-  'bg-amber-50/70 dark:bg-amber-50/20',
-  'bg-slate-100/70 dark:bg-slate-100/40',
-  'bg-orange-50/60 dark:bg-orange-50/20',
-];
 
 // The table shows the platforms most students use; a student's page shows all six, and the
 // total and zones still count every platform.
@@ -104,26 +98,63 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
 
   return (
     <div className="shadow-card bg-surface overflow-x-auto rounded-2xl border border-slate-200">
-      <table className="w-full min-w-300 text-sm">
+      <table className="w-full min-w-[1040px] text-sm">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-xs text-slate-600">
             <th scope="col" className="w-10 px-3 py-2.5 font-semibold">
               #
             </th>
-            <SortHeader label="Student" sortKey="name" sort={sort} onSort={onSort} />
             <th
               scope="col"
-              className="border-l border-dotted border-slate-200 px-3 py-2.5 font-semibold"
+              aria-sort={
+                sort === 'name' ? 'ascending' : sort === 'active' ? 'descending' : undefined
+              }
+              className="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 font-semibold"
             >
-              Placement · Cohort
-              <div className="font-normal text-slate-400">offer, LMS cohort, COE</div>
+              <span className="flex items-center gap-2">
+                {(
+                  [
+                    ['name', 'Student'],
+                    ['active', 'Last Active'],
+                  ] as const
+                ).map(([key, label], index) => (
+                  <Fragment key={key}>
+                    {index > 0 && <span className="text-slate-300">·</span>}
+                    <button
+                      type="button"
+                      onClick={() => onSort(key)}
+                      className={cn(
+                        'hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-1 whitespace-nowrap',
+                        index > 0 && 'font-normal',
+                        sort === key && 'text-brand-700 dark:text-brand-300 font-semibold'
+                      )}
+                    >
+                      {label}
+                      {sort === key && (
+                        <ArrowDown
+                          className={cn('size-3', key === 'name' && 'rotate-180')}
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  </Fragment>
+                ))}
+              </span>
             </th>
+            <SortHeader
+              label="Total Solved"
+              hint="all platforms"
+              sortKey="total"
+              sort={sort}
+              onSort={onSort}
+              numeric
+            />
             {TABLE_PLATFORMS.map((platform) => (
               <SortHeader
                 key={platform.id}
                 label={platform.name}
                 icon={<PlatformLogo platform={platform.id} />}
-                hint={platform.id === 'github' ? 'contributions, 1 yr' : 'solved'}
+                hint={platform.id === 'github' ? 'last year' : 'solved'}
                 sortKey={platform.id}
                 sort={sort}
                 onSort={onSort}
@@ -131,16 +162,6 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
                 divided
               />
             ))}
-            <SortHeader
-              label="Attendance"
-              icon={<CalendarCheck className="size-3.5 text-emerald-600" aria-hidden />}
-              hint="classes, PRIME"
-              sortKey="attendance"
-              sort={sort}
-              onSort={onSort}
-              numeric
-              divided
-            />
             <SortHeader
               label="AMCAT"
               icon={<Award className="size-3.5 text-amber-600" aria-hidden />}
@@ -162,20 +183,13 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
               divided
             />
             <SortHeader
-              label="Total Solved"
-              hint="all platforms"
-              sortKey="total"
+              label="Attendance"
+              icon={<CalendarCheck className="size-3.5 text-emerald-600" aria-hidden />}
+              hint="classes, PRIME"
+              sortKey="attendance"
               sort={sort}
               onSort={onSort}
               numeric
-              divided
-            />
-            <SortHeader
-              label="Last Active"
-              hint="any platform"
-              sortKey="active"
-              sort={sort}
-              onSort={onSort}
               divided
             />
           </tr>
@@ -189,61 +203,51 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
                   key={student.id}
                   className={cn(
                     'animate-rise group/row border-b border-slate-200 transition-colors last:border-0 hover:bg-brand-50/70 dark:hover:bg-brand-900/30 [&>*:first-child]:border-l-[3px] [&>*:first-child]:border-l-transparent hover:[&>*:first-child]:border-l-brand-500',
-                    podium ? PODIUM_TINT[index] : index % 2 === 1 && 'bg-slate-50/70'
+                    podium && 'font-medium'
                   )}
                   style={{ animationDelay: `${Math.min(index, 15) * 30}ms` }}
                 >
-                  <td className="px-3 py-3 align-middle text-slate-400 tabular-nums">
+                  <td className="px-3 py-2.5 align-middle text-slate-400 tabular-nums">
                     {podium ? <Medal place={index} /> : index + 1}
                   </td>
-                  <th scope="row" className="px-3 py-3 text-left align-middle font-normal">
+                  <th
+                    scope="row"
+                    className="bg-surface group-hover/row:bg-brand-50 dark:group-hover/row:bg-brand-900/40 sticky left-0 z-10 w-[17rem] max-w-[17rem] min-w-[17rem] px-3 py-2.5 text-left align-middle font-normal shadow-[6px_0_8px_-8px_rgb(15_23_42/0.25)]"
+                  >
                     <div className="flex items-center gap-3">
-                      <Avatar name={student.name} />
-                      <div className="min-w-0">
+                      <StudentPhoto
+                        name={student.name}
+                        slug={student.slug}
+                        photo={photoOf(student, cells)}
+                        className="size-10"
+                      />
+                      <div className="min-w-0 flex-1">
                         <Link
                           to="/s/$slug"
                           params={{ slug: student.slug }}
-                          className="text-brand-700 dark:text-brand-300 font-semibold hover:underline"
+                          className="block truncate font-semibold text-slate-900 hover:underline"
+                          title={student.name}
                         >
                           {student.name}
                         </Link>
-                        <div className="text-xs text-slate-500">
-                          {[student.campus, cohortLabel(student.course, student.batch)]
-                            .filter(Boolean)
-                            .join(' · ')}
+                        <div
+                          className="truncate text-xs text-slate-500"
+                          title={`${student.campus} · ${cohortLabel(student.course, student.batch)}`}
+                        >
+                          {cohortLabel(student.course, student.batch)}
+                          <span className="text-slate-300"> · </span>
+                          {student.campus}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1">
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          <LastActive value={lastActive} compact />
                           {zone && <ZonePill zone={zone} />}
-                          <StatusTags status={student.status} className="mt-1" />
+                          <PlacementCohort student={student} />
+                          <StatusTags status={student.status} />
                         </div>
                       </div>
                     </div>
                   </th>
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 align-middle">
-                    <PlacementCohort student={student} />
-                  </td>
-                  {TABLE_PLATFORMS.map((platform) => (
-                    <td
-                      key={platform.id}
-                      className="border-l border-dotted border-slate-200 px-3 py-3 text-right align-middle"
-                    >
-                      <PlatformCell
-                        platform={platform}
-                        cell={cells[platform.id]}
-                        columnMax={columnMax[platform.id]}
-                      />
-                    </td>
-                  ))}
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 text-right align-middle">
-                    <AttendanceCell metrics={metrics} />
-                  </td>
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 text-right align-middle">
-                    <AmcatCell metrics={metrics} />
-                  </td>
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 text-right align-middle">
-                    <TestsCell metrics={metrics} />
-                  </td>
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 text-right align-middle">
+                  <td className="px-3 py-2.5 text-right align-middle">
                     <span className="text-base font-bold tabular-nums">
                       {total.toLocaleString()}
                     </span>
@@ -267,8 +271,26 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
                       )
                     )}
                   </td>
-                  <td className="border-l border-dotted border-slate-200 px-3 py-3 align-middle">
-                    <LastActive value={lastActive} />
+                  {TABLE_PLATFORMS.map((platform) => (
+                    <td
+                      key={platform.id}
+                      className="border-l border-dotted border-slate-200 px-3 py-2.5 text-right align-middle"
+                    >
+                      <PlatformCell
+                        platform={platform}
+                        cell={cells[platform.id]}
+                        columnMax={columnMax[platform.id]}
+                      />
+                    </td>
+                  ))}
+                  <td className="border-l border-dotted border-slate-200 px-3 py-2.5 text-right align-middle">
+                    <AmcatCell metrics={metrics} />
+                  </td>
+                  <td className="border-l border-dotted border-slate-200 px-3 py-2.5 text-right align-middle">
+                    <TestsCell metrics={metrics} />
+                  </td>
+                  <td className="border-l border-dotted border-slate-200 px-3 py-2.5 text-right align-middle">
+                    <AttendanceCell metrics={metrics} />
                   </td>
                 </tr>
               );
@@ -308,6 +330,8 @@ interface SortHeaderProps {
   numeric?: boolean;
   /** Dotted line on the left, separating this column from the previous one. */
   divided?: boolean;
+  /** Pinned on the left while the table scrolls sideways (the student column). */
+  sticky?: boolean;
 }
 
 function SortHeader({
@@ -319,6 +343,7 @@ function SortHeader({
   onSort,
   numeric,
   divided,
+  sticky,
 }: SortHeaderProps) {
   const active = sort === sortKey;
 
@@ -329,7 +354,8 @@ function SortHeader({
       className={cn(
         'px-3 py-2.5 font-semibold',
         numeric && 'text-right',
-        divided && 'border-l border-dotted border-slate-200'
+        divided && 'border-l border-dotted border-slate-200',
+        sticky && 'sticky left-0 z-10 bg-slate-50'
       )}
     >
       <button
@@ -449,11 +475,11 @@ function PlatformCell({
 const DAY_MS = 86_400_000;
 
 /** "Today", "Yesterday", "5d ago", "3w ago", "4mo ago", with a dot coloured by freshness. */
-/** The student's offer (or none yet), LMS cohorts and Centre of Excellence track. */
+/** The student's offer (when they have one), LMS cohorts and Centre of Excellence track. */
 function PlacementCohort({ student }: { student: Student }) {
-  const chip = 'inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap';
+  const chip = 'inline-block rounded-full px-1.5 py-px text-[10px] font-semibold whitespace-nowrap';
   return (
-    <div className="flex max-w-44 flex-wrap gap-1">
+    <>
       {student.placement === 'full-time' ? (
         <span
           className={cn(
@@ -467,9 +493,7 @@ function PlacementCohort({ student }: { student: Student }) {
         <span className={cn(chip, 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300')}>
           Internship
         </span>
-      ) : (
-        <span className={cn(chip, 'bg-slate-100 text-slate-500')}>No Offer Yet</span>
-      )}
+      ) : null}
       {(student.cohorts ?? []).map((cohort) => (
         <span
           key={cohort}
@@ -495,12 +519,20 @@ function PlacementCohort({ student }: { student: Student }) {
           COE · {student.track}
         </span>
       )}
-    </div>
+    </>
   );
 }
 
-function LastActive({ value }: { value?: StudentRow['lastActive'] }) {
+function LastActive({
+  value,
+  compact = false,
+}: {
+  value?: StudentRow['lastActive'];
+  /** A small pill in the student cell. */
+  compact?: boolean;
+}) {
   if (!value) {
+    if (compact) return null;
     return (
       <span
         className="text-xs text-slate-400"
@@ -520,10 +552,10 @@ function LastActive({ value }: { value?: StudentRow['lastActive'] }) {
       : days === 1
         ? 'Yesterday'
         : days < 14
-          ? `${days}d ago`
+          ? `${days}d${compact ? '' : ' ago'}`
           : days < 60
-            ? `${Math.round(days / 7)}w ago`
-            : `${Math.round(days / 30)}mo ago`;
+            ? `${Math.round(days / 7)}w${compact ? '' : ' ago'}`
+            : `${Math.round(days / 30)}mo${compact ? '' : ' ago'}`;
   const tone =
     days <= 1
       ? 'bg-emerald-500'
@@ -536,8 +568,13 @@ function LastActive({ value }: { value?: StudentRow['lastActive'] }) {
 
   return (
     <span
-      className="inline-flex items-center gap-2 text-xs font-medium whitespace-nowrap text-slate-700"
-      title={`Last activity on ${value.day} (${platform.name})`}
+      className={cn(
+        'inline-flex items-center whitespace-nowrap text-slate-700',
+        compact
+          ? 'gap-1 rounded-full bg-slate-100 px-1.5 py-px text-[10px] font-semibold'
+          : 'gap-2 text-xs font-medium'
+      )}
+      title={`Last active ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${label.replace(/ ago$/, '')} ago`}: ${value.day} (${platform.name})`}
     >
       <span className="relative flex size-2">
         {days <= 1 && (
@@ -551,7 +588,7 @@ function LastActive({ value }: { value?: StudentRow['lastActive'] }) {
         <span className={cn('relative inline-flex size-2 rounded-full', tone)} />
       </span>
       {label}
-      <PlatformLogo platform={value.platform} className="size-3" />
+      <PlatformLogo platform={value.platform} className={compact ? 'size-2.5' : 'size-3'} />
     </span>
   );
 }
@@ -562,7 +599,7 @@ function ZonePill({ zone }: { zone: ZoneResult }) {
   const basis = zone.basis && PLATFORMS.find((platform) => platform.id === zone.basis)!;
   return (
     <span
-      className="mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold"
+      className="inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold"
       style={{ color: info.color, backgroundColor: `${info.color}1a` }}
       title={
         basis
@@ -571,13 +608,14 @@ function ZonePill({ zone }: { zone: ZoneResult }) {
       }
     >
       <span className="size-1.5 rounded-full" style={{ backgroundColor: info.color }} />
-      {info.label}
-      {basis && (
+      {/* The colour says the zone; the count and platform say why (the label is on hover). */}
+      {basis ? (
         <>
-          <span className="opacity-60">·</span>
           {zone.count}
           <PlatformLogo platform={basis.id} className="size-2.5" />
         </>
+      ) : (
+        info.label
       )}
     </span>
   );

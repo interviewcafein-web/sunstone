@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { Crown, Trophy } from 'lucide-react';
 
-import { Avatar } from '@/components/common/Avatar';
+import { StudentPhoto } from '@/components/common/StudentPhoto';
+import { photoOf } from '@/lib/students/photo';
 import { CountUp } from '@/components/common/CountUp';
 import { PlatformLogo } from '@/components/profile/PlatformLogo';
 import { Medal } from '@/components/students/Medal';
@@ -102,9 +103,11 @@ export function TopPerformers({ rows }: { rows: StudentRow[] }) {
                         background: `conic-gradient(${medal.color}, ${medal.soft}, ${medal.color})`,
                       }}
                     >
-                      <Avatar
+                      <StudentPhoto
                         name={row.student.name}
-                        className="size-11 text-sm ring-2 ring-white"
+                        slug={row.student.slug}
+                        photo={photoOf(row.student, row.cells)}
+                        className="size-11 ring-2 ring-white"
                       />
                     </span>
                     <Medal

@@ -148,7 +148,7 @@ export function ProfileMenu({ user, onLogOut }: { user: SessionInfo; onLogOut: (
               onClick={() => {
                 setOpen(false);
                 const go = () =>
-                  window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'students' }));
+                  window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'home' }));
                 if (window.location.pathname === '/') go();
                 else {
                   void navigate({ to: '/' });

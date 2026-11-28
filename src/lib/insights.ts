@@ -27,6 +27,8 @@ export interface Dimension {
   /** Chart colour (fixed hex: the theme's colour scales flip in dark mode). */
   color: string;
   suffix: string;
+  /** What the big number is, in a few words, shown under it. */
+  unit: string;
 }
 
 export const DIMENSIONS: Dimension[] = [
@@ -39,6 +41,7 @@ export const DIMENSIONS: Dimension[] = [
     risk: 25,
     color: '#f59e0b',
     suffix: '',
+    unit: 'average problems solved (best platform, capped at 100)',
   },
   {
     id: 'attendance',
@@ -49,6 +52,7 @@ export const DIMENSIONS: Dimension[] = [
     risk: 75,
     color: '#10b981',
     suffix: '%',
+    unit: 'average of classes attended',
   },
   {
     id: 'tests',
@@ -59,6 +63,7 @@ export const DIMENSIONS: Dimension[] = [
     risk: 50,
     color: '#3b82f6',
     suffix: '%',
+    unit: 'average score on PRIME Mock Tests',
   },
   {
     id: 'amcat',
@@ -69,6 +74,7 @@ export const DIMENSIONS: Dimension[] = [
     risk: 40,
     color: '#8b5cf6',
     suffix: '',
+    unit: 'average AMCAT score, out of 100',
   },
   {
     id: 'exams',
@@ -79,6 +85,7 @@ export const DIMENSIONS: Dimension[] = [
     risk: 40,
     color: '#ec4899',
     suffix: '%',
+    unit: 'average marks in mid and end terms',
   },
 ];
 
@@ -313,7 +320,10 @@ export function findPainPoints(
         points.push({
           severity: severityOf(share),
           dimension: dimension.id,
-          title: `${share}% of students are at risk on ${inSentence(dimension.label)}`,
+          title:
+            dimension.id === 'coding'
+              ? `${share}% of students with a coding profile are at risk on coding practice`
+              : `${share}% of students are at risk on ${inSentence(dimension.label)}`,
           detail: `${stats.risk.toLocaleString('en-IN')} of ${stats.n.toLocaleString('en-IN')} below ${dimension.risk}${dimension.suffix}${dimension.id === 'coding' ? ' solved' : ''}. Average ${stats.avg}${dimension.suffix}.`,
           weight: share,
         });

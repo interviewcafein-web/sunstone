@@ -58,7 +58,10 @@ const MIN_OTHER = 10;
 
 const batchKey = (row: CodingStudent) => `${row.program}|${row.year ?? ''}`;
 
-export default function AmcatTab(props: TabProps) {
+export default function AmcatTab({
+  part = 'all',
+  ...props
+}: TabProps & { part?: 'all' | 'amcat' | 'mock' }) {
   const { students } = props;
   if (!students.length) {
     return (
@@ -68,12 +71,14 @@ export default function AmcatTab(props: TabProps) {
       </Card>
     );
   }
+  // The Campuses page shows the AMCAT mock tests under Mock Tests, apart from the actual AMCAT.
+  if (part === 'mock') return <MockTests {...props} />;
   return (
     <>
       <Schedule {...props} />
       <SkillsByCycle {...props} />
       <ModuleAverages {...props} />
-      <MockTests {...props} />
+      {part === 'all' && <MockTests {...props} />}
       <StudentScores {...props} />
     </>
   );

@@ -1,4 +1,4 @@
-// What the PRIME Coding Domain page (src/pages/CodingDomainPage.tsx) gives each tab.
+// What the PRIME sections of the Campuses page (src/pages/CampusHubPage.tsx) give each tab.
 
 import type { ReactNode } from 'react';
 

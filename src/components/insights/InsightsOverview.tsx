@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
-import { Link, getRouteApi } from '@tanstack/react-router';
+// The 360° model on the Campuses page (src/pages/CampusHubPage.tsx): every student scored on
+// five fronts (src/lib/insights.ts), with the scope's banner figures and its Overview.
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   CartesianGrid,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -16,24 +14,15 @@ import {
   YAxis,
   ZAxis,
 } from 'recharts';
-import {
-  AlertOctagon,
-  ArrowDownRight,
-  ArrowUpRight,
-  ChevronRight,
-  Info,
-  Radar as RadarIcon,
-  Star,
-} from 'lucide-react';
+import { AlertOctagon, ArrowDownRight, ArrowUpRight, ChevronRight, Info, Star } from 'lucide-react';
 
-import { Avatar } from '@/components/common/Avatar';
+import { StudentPhoto } from '@/components/common/StudentPhoto';
+import { photoOf } from '@/lib/students/photo';
 import { AnimatedRing } from '@/components/common/AnimatedRing';
 import { CampusLogo } from '@/components/common/CampusLogo';
-import { PageLoader } from '@/components/common/PageLoader';
 import { Sparkline } from '@/components/common/Sparkline';
 import { ICONS, PainPoints } from '@/components/insights/PainPoints';
 import { useInsightRows } from '@/hooks/useInsightRows';
-import { useCampusOverview } from '@/lib/assessments';
 import {
   BAND_COLORS,
   DIMENSIONS,
@@ -41,7 +30,6 @@ import {
   findPainPoints,
   groupBy,
   groupStats,
-  normalized,
   type Dimension,
   type DimensionId,
   type GroupStats,
@@ -52,42 +40,46 @@ import { chartColors, useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { cohortLabel } from '@/lib/cohorts';
 
-const route = getRouteApi('/insights');
-
 const panel = 'shadow-card bg-surface rounded-2xl border border-slate-200';
-const heroClass =
-  'hero-glow from-brand-700 via-brand-700 to-brand-900 relative overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-[0_20px_50px_-20px_rgb(16_38_70/0.6)] sm:p-7';
 
 const fmt = (dimension: Dimension, value: number | null) =>
   value === null ? '—' : `${value}${dimension.suffix}`;
 
-export default function InsightsPage() {
-  const search = route.useSearch();
-  const navigate = route.useNavigate();
+export interface InsightScope {
+  /** Campus name, as on the students page; every campus when absent. */
+  campus?: string;
+  program?: string;
+  /** Admission year. */
+  batch?: string;
+}
+
+/**
+ * The 360° model for a campus, program and batch: every student scored on the five fronts, the
+ * scope's averages, its campuses (or, for one campus, its batches) compared, and pain points.
+ */
+export function useInsightScope({ campus, program, batch }: InsightScope) {
   const { rows: all, isPending, error } = useInsightRows();
-  const overview = useCampusOverview();
-  const logos = useMemo(
-    () => new Map((overview.data?.campuses ?? []).map((campus) => [campus.name, campus.logo])),
-    [overview.data]
+  const scoped = useMemo(
+    () =>
+      all.filter(
+        (row) =>
+          (!campus || row.student.campus === campus) &&
+          (!program || row.student.course === program) &&
+          (!batch || row.student.batch === batch)
+      ),
+    [all, campus, program, batch]
   );
-  const campuses = useMemo(
-    () => [...new Set(all.map((row) => row.student.campus).filter(Boolean))].sort(),
-    [all]
-  );
-  const inCampus = search.campus ? all.filter((row) => row.student.campus === search.campus) : all;
-  const batches = [...new Set(inCampus.map((row) => row.student.batch).filter(Boolean))].sort();
-  const scoped = search.batch
-    ? inCampus.filter((row) => row.student.batch === search.batch)
-    : inCampus;
-
   const overallStats = useMemo(() => groupStats('All Campuses', all), [all]);
-  const scopeName = [search.campus ?? 'All Campuses', search.batch && `Batch ${search.batch}`]
-    .filter(Boolean)
-    .join(' · ');
+  const scopeName =
+    [
+      campus ?? 'All Campuses',
+      program && batch ? cohortLabel(program, batch) : (program ?? (batch && `Batch ${batch}`)),
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'All Campuses';
   const scope = useMemo(() => groupStats(scopeName, scoped), [scopeName, scoped]);
-
   // Compare campuses when looking at all of them, otherwise the batches of the campus.
-  const byCampus = !search.campus;
+  const byCampus = !campus;
   const groups = useMemo(
     () =>
       groupBy(scoped, (row) => (byCampus ? row.student.campus : row.student.batch)).filter(
@@ -97,153 +89,104 @@ export default function InsightsPage() {
   );
   const groupNoun = byCampus ? 'campuses' : 'batches';
   const pains = useMemo(() => findPainPoints(scope, groups, groupNoun), [scope, groups, groupNoun]);
+  return {
+    all,
+    scoped,
+    scope,
+    scopeName,
+    overallStats,
+    groups,
+    byCampus,
+    pains,
+    benchmark: campus ? overallStats : undefined,
+    isPending,
+    error,
+  };
+}
 
-  if (isPending) {
-    return <PageLoader label="Building the 360° view…" variant="cards" />;
-  }
-  if (error) {
-    return <p className="text-sm text-red-600">{error.message}</p>;
-  }
+export type InsightScopeResult = ReturnType<typeof useInsightScope>;
 
-  const setScope = (next: { campus?: string; batch?: string }) =>
-    navigate({ search: { campus: next.campus, batch: next.batch } });
+/** The banner's figures: overall health and the five fronts. */
+export function InsightsHeroTiles({ insight }: { insight: InsightScopeResult }) {
+  const { scope } = insight;
+  return <OverallBadge value={scope.overall} critical={scope.critical} students={scope.students} />;
+}
 
+/**
+ * The 360° Overview: each front in detail, pain points and the shape of strengths, campuses (or
+ * batches) compared, the engagement map, and who needs attention and who stands out.
+ */
+export function InsightsBody({
+  insight,
+  afterPains,
+  showMap,
+  logos,
+  onPick,
+}: {
+  insight: InsightScopeResult;
+  logos?: Map<string, string | null>;
+  /** A campus (or, in a campus, a batch) picked in the comparison. */
+  onPick: (key: string) => void;
+  /** Right after the pain points (one campus: its LMS figures and journey). */
+  afterPains?: ReactNode;
+  /** The engagement map; thousands of dots across every campus say little. */
+  showMap: boolean;
+}) {
+  const { scope, scoped, pains, scopeName, benchmark, groups, byCampus } = insight;
+  // Every campus is a long table: one bar until opened. A campus's few batches show at once.
+  const [compare, setCompare] = useState(!byCampus);
   return (
-    <div className="rise-stagger space-y-5">
-      <section className={heroClass}>
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-brand-200 flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase">
-              <RadarIcon className="size-3.5" aria-hidden />
-              360° view
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{scopeName}</h1>
-            <p className="text-brand-100 mt-2 max-w-2xl text-sm">
-              Coding, attendance, PRIME Mock Tests, AMCAT and internal exams side by side for{' '}
-              {scope.students.toLocaleString('en-IN')} students, with what needs attention first.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ScopeSelect
-              label="Campus"
-              value={search.campus ?? ''}
-              options={campuses}
-              all="All Campuses"
-              onChange={(campus) => setScope({ campus: campus || undefined })}
-            />
-            <ScopeSelect
-              label="Batch"
-              value={search.batch ?? ''}
-              options={batches}
-              all="All Batches"
-              onChange={(batch) => setScope({ campus: search.campus, batch: batch || undefined })}
-            />
-          </div>
-        </div>
-
-        <div className="relative mt-6 grid gap-3 sm:grid-cols-[auto_1fr]">
-          <OverallBadge value={scope.overall} critical={scope.critical} students={scope.students} />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {DIMENSIONS.map((dimension) => {
-              const Icon = ICONS[dimension.id];
-              const value = scope.dims[dimension.id].avg;
-              return (
-                <div
-                  key={dimension.id}
-                  className="hover-lift rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm"
-                >
-                  <p className="text-brand-100 flex items-center gap-1.5 text-xs">
-                    <Icon className="text-brand-200 size-3.5" aria-hidden />
-                    {dimension.short}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-2xl font-bold tabular-nums">
-                    {fmt(dimension, value)}
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: BAND_COLORS[bandOf(dimension, value)] }}
-                      aria-hidden
-                    />
-                  </p>
-                  <p className="text-brand-200 text-[11px]">
-                    {scope.dims[dimension.id].coverage}% have data
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {DIMENSIONS.map((dimension) => (
           <DimensionCard
             key={dimension.id}
             dimension={dimension}
             stats={scope}
-            benchmark={search.campus ? overallStats : undefined}
+            benchmark={benchmark}
           />
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <PainPoints points={pains} className="lg:col-span-3" scope={scopeName} />
-        <ShapeRadar
-          scope={scope}
-          benchmark={search.campus ? overallStats : undefined}
-          className="lg:col-span-2"
-        />
-      </div>
+      <PainPoints points={pains} scope={scopeName} columns={2} />
 
-      {groups.length > 1 && (
-        <ComparisonHeatmap
-          groups={groups}
-          logos={byCampus ? logos : undefined}
-          noun={byCampus ? 'Campus' : 'Batch'}
-          onPick={(key) =>
-            byCampus ? setScope({ campus: key }) : setScope({ campus: search.campus, batch: key })
-          }
-        />
-      )}
+      {afterPains}
 
-      <EngagementScatter rows={scoped} />
+      {groups.length > 1 &&
+        (compare ? (
+          <ComparisonHeatmap
+            groups={groups}
+            logos={byCampus ? logos : undefined}
+            noun={byCampus ? 'Campus' : 'Batch'}
+            onPick={onPick}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCompare(true)}
+            className={cn(
+              panel,
+              'hover:border-brand-300 flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left'
+            )}
+          >
+            <span>
+              <span className="block text-lg font-bold">Campus Comparison</span>
+              <span className="block text-sm text-slate-500">
+                All {groups.length} campuses ranked on every front. Click to open, then click a
+                campus to look at it.
+              </span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
+          </button>
+        ))}
+
+      {showMap && <EngagementScatter rows={scoped} />}
 
       <div className="grid gap-4 lg:grid-cols-5">
         <AttentionList rows={scoped} className="lg:col-span-3" />
         <StarsList rows={scoped} className="lg:col-span-2" />
       </div>
-    </div>
-  );
-}
-
-function ScopeSelect({
-  label,
-  value,
-  options,
-  all,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  all: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex flex-col text-[11px] font-medium text-white/70">
-      {label}
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 max-w-56 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur focus-visible:outline-2 focus-visible:outline-white [&>option]:text-slate-900"
-      >
-        <option value="">{all}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
+    </>
   );
 }
 
@@ -257,28 +200,73 @@ function OverallBadge({
   critical: number;
   students: number;
 }) {
-  const size = 92;
-  const color =
-    value === null ? '#94a3b8' : value >= 70 ? '#34d399' : value >= 50 ? '#fbbf24' : '#f87171';
+  const level =
+    value === null
+      ? { label: 'No Data', color: '#94a3b8' }
+      : value >= 70
+        ? { label: 'Good', color: '#34d399' }
+        : value >= 50
+          ? { label: 'Average', color: '#fbbf24' }
+          : { label: 'Needs Attention', color: '#f87171' };
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-white/15 bg-white/10 p-3 pr-5 backdrop-blur-sm">
-      <AnimatedRing
-        value={value}
-        size={size}
-        stroke={8}
-        color={color}
-        trackColor="rgb(255 255 255 / 0.15)"
-        textColor="#ffffff"
-        suffix=""
-      />
-      <div>
-        <p className="text-sm font-semibold">Overall Health</p>
-        <p className="text-brand-100 text-xs">Average across all five fronts</p>
-        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#ef4444]/25 px-2 py-0.5 text-xs font-semibold text-[#fee2e2] ring-1 ring-[#fca5a5]/40">
-          <AlertOctagon className="size-3.5" aria-hidden />
-          {critical.toLocaleString('en-IN')} of {students.toLocaleString('en-IN')} at risk on 3+
-        </p>
+    <div className="w-full rounded-2xl border border-white/15 bg-white/[0.07] p-4 backdrop-blur-sm lg:w-[22rem]">
+      <div className="flex items-center gap-4">
+        <AnimatedRing
+          value={value}
+          size={84}
+          stroke={8}
+          color={level.color}
+          trackColor="rgb(255 255 255 / 0.12)"
+          textColor="#ffffff"
+          suffix=""
+        />
+        <div className="min-w-0">
+          <p className="text-brand-200 text-[11px] font-semibold tracking-[0.16em] uppercase">
+            Overall Health
+          </p>
+          <p className="text-xl font-bold" style={{ color: level.color }}>
+            {level.label}
+          </p>
+          <p className="text-brand-100 text-xs">
+            {value ?? '—'} out of 100 · average of the five fronts
+          </p>
+        </div>
       </div>
+      {/* Where the score sits: under 50 needs attention, 50–69 average, 70+ good. */}
+      <div className="relative mt-4">
+        <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+          <span className="bg-[#f87171]" style={{ flex: 50 }} />
+          <span className="bg-[#fbbf24]" style={{ flex: 20 }} />
+          <span className="bg-[#34d399]" style={{ flex: 30 }} />
+        </div>
+        {value !== null && (
+          <span
+            aria-hidden
+            className="absolute -top-1 size-3.5 -translate-x-1/2 rounded-full border-2 border-white shadow"
+            style={{ left: `${Math.min(100, Math.max(0, value))}%`, background: level.color }}
+          />
+        )}
+        <div className="text-brand-200 relative mt-1 h-3 text-[10px] tabular-nums">
+          {[0, 50, 70, 100].map((mark) => (
+            <span
+              key={mark}
+              className="absolute"
+              style={{
+                left: `${mark}%`,
+                transform:
+                  mark === 0 ? 'none' : mark === 100 ? 'translateX(-100%)' : 'translateX(-50%)',
+              }}
+            >
+              {mark}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#ef4444]/20 px-2.5 py-1.5 text-xs font-semibold text-[#fee2e2] ring-1 ring-[#fca5a5]/30">
+        <AlertOctagon className="size-3.5 shrink-0" aria-hidden />
+        {critical.toLocaleString('en-IN')} of {students.toLocaleString('en-IN')} students at risk on
+        3 or more fronts
+      </p>
     </div>
   );
 }
@@ -307,7 +295,7 @@ function DimensionCard({
       : ['0–19', '20–39', '40–59', '60–79', '80–100'];
 
   return (
-    <section className={cn(panel, 'hover-lift relative overflow-hidden p-4')}>
+    <section className={cn(panel, 'hover-lift relative overflow-hidden p-3.5')}>
       <span
         aria-hidden
         className="absolute inset-x-0 top-0 h-1"
@@ -330,13 +318,11 @@ function DimensionCard({
         </span>
       </div>
 
-      <div className="mt-3 flex items-end gap-2">
-        <span className="text-3xl font-bold tabular-nums" style={{ color: BAND_COLORS[band] }}>
+      <div className="mt-2 flex items-end gap-2">
+        <span className="text-2xl font-bold tabular-nums" style={{ color: BAND_COLORS[band] }}>
           {fmt(dimension, own.avg)}
         </span>
-        {dimension.id === 'coding' && own.avg !== null && (
-          <span className="mb-1 text-xs text-slate-500">avg solved (capped at 100)</span>
-        )}
+
         {versus !== null && versus !== 0 && (
           <span
             className={cn(
@@ -356,9 +342,16 @@ function DimensionCard({
         )}
       </div>
 
+      <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{dimension.unit}</p>
+      {own.coverage < 50 && (
+        <p className="mt-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800">
+          Only {own.coverage}% have data: read with care
+        </p>
+      )}
+
       {/* How the students spread over the scale. */}
       <div
-        className="mt-3 flex h-16 items-end gap-1"
+        className="mt-2 flex h-10 items-end gap-1"
         aria-label={`Distribution of ${dimension.label}`}
       >
         {own.histogram.map((count, index) => (
@@ -375,14 +368,22 @@ function DimensionCard({
           </div>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[9px] text-slate-400">
-        <span>low</span>
-        <span>high</span>
+      <div className="mt-0.5 flex gap-1 text-center text-[8.5px] text-slate-400 tabular-nums">
+        {buckets.map((bucket) => (
+          <span key={bucket} className="flex-1 truncate">
+            {bucket}
+          </span>
+        ))}
       </div>
 
       <BandBar good={own.good} ok={own.ok} risk={own.risk} />
-      <p className="mt-1.5 text-[11px] text-slate-500">
-        {own.n.toLocaleString('en-IN')} students with data · {own.coverage}% coverage
+      <p className="mt-1 text-[10.5px] text-slate-500">
+        Doing well {dimension.good}
+        {dimension.suffix}+ · At risk under {dimension.risk}
+        {dimension.suffix}
+      </p>
+      <p className="text-[10.5px] text-slate-400">
+        {own.n.toLocaleString('en-IN')} students with data ({own.coverage}%)
       </p>
     </section>
   );
@@ -415,74 +416,6 @@ function BandBar({ good, ok, risk }: { good: number; ok: number; risk: number })
         ))}
       </div>
     </div>
-  );
-}
-
-/** The scope's five fronts on one radar, over the all-campus shape when a campus is picked. */
-function ShapeRadar({
-  scope,
-  benchmark,
-  className,
-}: {
-  scope: GroupStats;
-  benchmark?: GroupStats;
-  className?: string;
-}) {
-  const colors = chartColors(useTheme());
-  const data = DIMENSIONS.map((dimension) => ({
-    front: dimension.short,
-    scope:
-      scope.dims[dimension.id].avg === null
-        ? 0
-        : normalized(dimension, scope.dims[dimension.id].avg!),
-    all:
-      benchmark && benchmark.dims[dimension.id].avg !== null
-        ? normalized(dimension, benchmark.dims[dimension.id].avg!)
-        : undefined,
-  }));
-  return (
-    <section className={cn(panel, 'p-5', className)}>
-      <h2 className="text-lg font-bold">Strengths at a Glance</h2>
-      <p className="text-sm text-slate-500">
-        The fuller the shape, the healthier.{benchmark ? ' Dashed: all campuses.' : ''}
-      </p>
-      <div className="mt-2 h-80">
-        <ResponsiveContainer width="100%" height="100%">
-          <RadarChart data={data} outerRadius="78%">
-            <PolarGrid stroke={colors.grid} />
-            <PolarAngleAxis dataKey="front" tick={{ fontSize: 12, fill: colors.tick }} />
-            <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-            {benchmark && (
-              <Radar
-                dataKey="all"
-                stroke="#94a3b8"
-                strokeDasharray="4 4"
-                fill="#94a3b8"
-                fillOpacity={0.08}
-                isAnimationActive={false}
-              />
-            )}
-            <Radar
-              dataKey="scope"
-              stroke="#3863a0"
-              strokeWidth={2}
-              fill="#3863a0"
-              fillOpacity={0.28}
-            />
-            <Tooltip
-              contentStyle={{
-                background: colors.tooltip,
-                border: `1px solid ${colors.grid}`,
-                borderRadius: 12,
-                color: colors.text,
-                fontSize: 12,
-              }}
-              formatter={(value, key) => [value, key === 'all' ? 'All Campuses' : scope.key]}
-            />
-          </RadarChart>
-        </ResponsiveContainer>
-      </div>
-    </section>
   );
 }
 
@@ -869,7 +802,12 @@ function StudentLine({ row, rank }: { row: StudentInsight; rank: number }) {
   return (
     <li className="flex items-start gap-3 py-2.5">
       <span className="mt-2 w-5 text-right text-xs text-slate-400 tabular-nums">{rank}</span>
-      <Avatar name={row.student.name} />
+      <StudentPhoto
+        name={row.student.name}
+        slug={row.student.slug}
+        photo={photoOf(row.student)}
+        className="size-9"
+      />
       <div className="min-w-0 flex-1">
         <Link
           to="/s/$slug"

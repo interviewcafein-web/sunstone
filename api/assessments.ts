@@ -15,6 +15,7 @@
 
 import { type Viewer, json, seesCampus, sessionViewer } from './_auth';
 import { PROGRAM_RANK, db, together } from './_db';
+import { LEFT_OUT_PROGRAMS, NOT_LEFT_OUT } from './_roster';
 import { snapshot, type WaitUntil } from './_snapshot';
 import { integrityOf } from '../src/lib/integrity';
 import { currentApp, forApp } from './_app';
@@ -46,7 +47,7 @@ const COHORT = `($2::text is null or admission_year::text = $2 or program || ':'
 const SCOPE = `
   roster as (
     select lms_user_id, name, username, admission_year, program
-    from students where on_platform and campus_id = $1 and ${COHORT}),
+    from students where on_platform and campus_id = $1 and ${COHORT} and ${NOT_LEFT_OUT()}),
   sec as (
     select ss.section_id, ss.lms_user_id from lms_section_students ss join roster using (lms_user_id)),
   courses_in as (
@@ -87,7 +88,8 @@ export async function campuses(viewer: Viewer) {
   const rowsQuery = db().query(
     `with roster as (
        select lms_user_id, campus_id, campus from students
-       where on_platform and campus_id is not null and ($1::int[] is null or campus_id = any($1::int[]))),
+       where on_platform and campus_id is not null and ${NOT_LEFT_OUT()}
+         and ($1::int[] is null or campus_id = any($1::int[]))),
      sec as (select ss.section_id, r.lms_user_id, r.campus_id from lms_section_students ss join roster r using (lms_user_id)),
      done as (select * from lms_test_releases where visible and release_at <= ${NOW}),
      eligible as (
@@ -267,7 +269,7 @@ export async function campus(campusId: number, batch: string | null) {
   const batchesQuery = db()`
       select program, admission_year, count(*)::int as students from students
       where on_platform and campus_id = ${campusId} and admission_year is not null
-        and program is not null
+        and program is not null and not (program = any(${LEFT_OUT_PROGRAMS}))
       group by program, admission_year
       order by coalesce(array_position(array['B.Tech', 'BE', 'BCA', 'MCA', 'Diploma'], program), 99),
         admission_year desc`;

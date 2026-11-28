@@ -1,63 +1,42 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { RequireLogin } from '@/components/common/RequireLogin';
-import StudentsPage from '@/pages/StudentsPage';
-import { PLATFORM_IDS } from '@/lib/coding-profiles/platforms';
-import type { PlatformId } from '@/lib/coding-profiles/types';
-import { ZONES, type ZoneId } from '@/lib/students/zones';
+import HomePage from '@/pages/HomePage';
 
-export type SortKey = 'total' | 'name' | 'active' | 'attendance' | 'amcat' | 'tests' | PlatformId;
-
-export interface StudentsSearch {
+export interface HomeSearch {
   campus?: string;
   course?: string;
   batch?: string;
-  q?: string;
-  sort?: SortKey;
-  /** Show only one zone (green, yellow, orange, red, none). */
-  zone?: ZoneId;
-  /** Placement: "placed" (any offer), "full-time", "internship" or "none". */
-  placed?: string;
-  /** An LMS cohort ("Cohort A - Pinnacle"), or "coe:" / "coe:DE Tech" for the Centre of Excellence. */
-  group?: string;
+  /** The feed's tab: everything, code, projects, PRIME, placements or exams. */
+  tab?: string;
 }
-
-const SORT_KEYS: string[] = [
-  'total',
-  'name',
-  'active',
-  'attendance',
-  'amcat',
-  'tests',
-  ...PLATFORM_IDS,
-];
 
 const text = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number'
     ? String(value).trim() || undefined
     : undefined;
 
-// Filters live in the URL so a campus or batch view can be bookmarked and shared.
+/** Filters only the Students page has: a link carrying one is an old Students link. */
+const STUDENTS_ONLY = ['q', 'sort', 'zone', 'placed', 'group'];
+
+// Home: what students are doing, as a feed, with what is trending beside it. Students was the
+// home page before; its old links (with Students-only filters) still open Students.
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): StudentsSearch => {
-    const sort = text(search.sort);
-    return {
-      campus: text(search.campus),
-      course: text(search.course),
-      batch: text(search.batch),
-      // Not trimmed: this is bound to the search box, and trimming would eat typed spaces.
-      q: search.q === undefined || search.q === '' ? undefined : String(search.q),
-      sort: sort && SORT_KEYS.includes(sort) && sort !== 'total' ? (sort as SortKey) : undefined,
-      zone: ZONES.find((zone) => zone.id === text(search.zone))?.id,
-      placed: ['placed', 'full-time', 'internship', 'none'].includes(text(search.placed) ?? '')
-        ? text(search.placed)
-        : undefined,
-      group: text(search.group),
-    };
+  beforeLoad: ({ location }) => {
+    const params = new URLSearchParams(location.searchStr);
+    if (STUDENTS_ONLY.some((key) => params.get(key))) {
+      throw redirect({ href: `/students${location.searchStr}`, replace: true });
+    }
   },
+  validateSearch: (search: Record<string, unknown>): HomeSearch => ({
+    campus: text(search.campus),
+    course: text(search.course),
+    batch: text(search.batch),
+    tab: text(search.tab),
+  }),
   component: () => (
     <RequireLogin>
-      <StudentsPage />
+      <HomePage />
     </RequireLogin>
   ),
 });

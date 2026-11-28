@@ -678,8 +678,8 @@ function reportEmail(
   const noun = options.campus ? 'Batch' : 'Campus';
   const points = findPainPoints(scope, groups, options.campus ? 'batches' : 'campuses');
   const link = options.campus
-    ? `/insights?campus=${encodeURIComponent(options.campus)}`
-    : '/insights';
+    ? `/campuses?campusName=${encodeURIComponent(options.campus)}`
+    : '/campuses';
   const title = options.campus ?? 'All Campuses';
   const subject = `Weekly Report · ${title} · ${week}`;
   const html = frame({

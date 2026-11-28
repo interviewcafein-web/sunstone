@@ -1,8 +1,21 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { validateCodingSearch } from '@/lib/codingDomain';
+// PRIME Coding is now part of Campuses (src/pages/CampusHubPage.tsx); old links and bookmarks
+// open the same section there, with the same campus, program, batch and AMCAT choices.
+const VIEWS: Record<string, string> = {
+  amcat: 'amcat',
+  readiness: 'readiness',
+  delivery: 'syllabus',
+  movement: 'cohort',
+};
 
-// The page itself is in prime.lazy.tsx, downloaded only when someone opens it.
 export const Route = createFileRoute('/prime')({
-  validateSearch: validateCodingSearch,
+  beforeLoad: ({ search }) => {
+    const { tab, ...rest } = search as Record<string, unknown>;
+    throw redirect({
+      to: '/campuses',
+      search: { ...rest, view: VIEWS[String(tab)] ?? 'amcat' } as never,
+      replace: true,
+    });
+  },
 });

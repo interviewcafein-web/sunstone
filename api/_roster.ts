@@ -65,11 +65,20 @@ function toStudent(row: Row, staff: boolean): Student {
   return student;
 }
 
+/**
+ * Programs Vertex leaves out everywhere: Sunstone does not run PRIME for them (a few Diploma
+ * students the LMS lists). Used as `program is distinct from all (...)` in the SQL below.
+ */
+export const LEFT_OUT_PROGRAMS = ['Diploma'];
+export const NOT_LEFT_OUT = (column = 'program') =>
+  `(${column} is null or not (${column} = any(array[${LEFT_OUT_PROGRAMS.map((name) => `'${name}'`).join(', ')}])))`;
+
 /** Everyone on the platform that this staff member may see (campus staff: their campuses). */
 export async function listStudents(viewer: Viewer): Promise<Student[]> {
   const rows = await db().query(
     `select ${COLUMNS} from students
      where on_platform and ($1::int[] is null or campus_id = any($1::int[]))
+       and ${NOT_LEFT_OUT()}
      order by name`,
     [viewer.campusIds]
   );

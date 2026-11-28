@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import { compareProgram } from '@/lib/cohorts';
 
+import { CodingSummary } from '@/components/students/CodingSummary';
 import { StudentFilters } from '@/components/students/StudentFilters';
 import { StudentsHero } from '@/components/students/StudentsHero';
 import { StudentsTable, type Cell, type StudentRow } from '@/components/students/StudentsTable';
@@ -21,10 +22,10 @@ import { useSession } from '@/lib/session';
 import type { Student } from '@/lib/students/types';
 import { ZONE_BASIS, zoneOf, type ZoneResult } from '@/lib/students/zones';
 import type { CampusReportRow, ReportValue } from '@/reports';
-import type { SortKey, StudentsSearch } from '@/routes/index';
+import type { SortKey, StudentsSearch } from '@/routes/students';
 import { PageLoader } from '@/components/common/PageLoader';
 
-const route = getRouteApi('/');
+const route = getRouteApi('/students');
 
 const unique = (values: string[]) =>
   [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -359,22 +360,30 @@ export default function StudentsPage() {
         <StudentFilters search={search} options={options} onChange={setSearch} />
       </div>
 
-      <div data-tour="zones">
-        <ZonePanel
-          rows={rows}
-          active={search.zone}
-          onZone={(zone) => setSearch({ zone })}
-          report={{
-            blocker: reportBlocker,
-            note: reportNote,
-            state: reportState,
-            label: search.campus ? 'Download Campus Report' : 'Download All-Campus Report',
-            onDownload: downloadReport,
-          }}
-        />
-      </div>
-
       {!search.q && <TopPerformers rows={shown} />}
+
+      <CodingSummary
+        rows={rows}
+        filters={{ campus: search.campus, course: search.course, batch: search.batch }}
+        onPick={(key) => setSearch(search.campus ? { batch: key } : { campus: key })}
+        zones={
+          <div data-tour="zones">
+            <ZonePanel
+              compact
+              rows={rows}
+              active={search.zone}
+              onZone={(zone) => setSearch({ zone })}
+              report={{
+                blocker: reportBlocker,
+                note: reportNote,
+                state: reportState,
+                label: search.campus ? 'Download Campus Report' : 'Download All-Campus Report',
+                onDownload: downloadReport,
+              }}
+            />
+          </div>
+        }
+      />
 
       {shown.length > 0 ? (
         <div data-tour="table">

@@ -21,7 +21,14 @@ export interface PlatformSummary {
    * Monday to Sunday UTC, oldest first. Missing in summaries saved before it was added.
    */
   weeks?: number[];
+  /** The profile photo, when the platform answers with one the person chose (not a default). */
+  avatar?: string;
 }
+
+/** Platform placeholder images, which are not a person's photo. */
+const DEFAULT_PHOTO = /default_avatar|gravatar\.jpg|no-?(title|avatar)|user_web|\/default/i;
+export const ownPhoto = (url: unknown) =>
+  typeof url === 'string' && /^https:\/\//.test(url) && !DEFAULT_PHOTO.test(url) ? url : undefined;
 
 const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 const latest = (days: string[]) => (days.length ? days.sort().at(-1) : undefined);
@@ -87,7 +94,10 @@ const LIMITERS: Record<PlatformId, ReturnType<typeof createLimiter>> = {
 
 const LEETCODE_QUERY = `
 query summary($u: String!) {
-  matchedUser(username: $u) { submissionCalendar submitStatsGlobal { acSubmissionNum { difficulty count } } }
+  matchedUser(username: $u) {
+    submissionCalendar submitStatsGlobal { acSubmissionNum { difficulty count } }
+    profile { userAvatar }
+  }
   userContestRanking(username: $u) { rating }
 }`;
 
@@ -109,6 +119,7 @@ const SUMMARIES: Record<PlatformId, (handle: string) => Promise<PlatformSummary>
       weeks: weeklyActivity(
         Object.entries(calendar).map(([seconds, count]) => [isoDay(Number(seconds)), count])
       ),
+      avatar: ownPhoto(user.profile?.userAvatar),
     };
   },
 
@@ -134,6 +145,7 @@ const SUMMARIES: Record<PlatformId, (handle: string) => Promise<PlatformSummary>
       detail: info.rating ? `Rating ${info.rating}` : undefined,
       // user.status lists the newest submission first.
       lastActive: submissions[0] ? isoDay(submissions[0].creationTimeSeconds) : undefined,
+      avatar: ownPhoto(String(info.titlePhoto ?? '').replace(/^\/\//, 'https://')),
       weeks: weeklyActivity(
         submissions.map((submission): [string, number] => [
           isoDay(submission.creationTimeSeconds),

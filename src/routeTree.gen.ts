@@ -24,6 +24,7 @@ import { Route as PrimeRouteImport } from './routes/prime'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ResourcesRouteImport } from './routes/resources'
+import { Route as StudentsRouteImport } from './routes/students'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
 import { Route as SSlugCardRouteImport } from './routes/s.$slug_.card'
@@ -66,7 +67,7 @@ const InsightsRoute = InsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
   getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/insights.lazy').then((d) => d.Route))
+} as any)
 const IssuesRoute = IssuesRouteImport.update({
   id: '/issues',
   path: '/issues',
@@ -86,7 +87,7 @@ const PrimeRoute = PrimeRouteImport.update({
   id: '/prime',
   path: '/prime',
   getParentRoute: () => rootRouteImport,
-} as any).lazy(() => import('./routes/prime.lazy').then((d) => d.Route))
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -100,6 +101,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const ResourcesRoute = ResourcesRouteImport.update({
   id: '/resources',
   path: '/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentsRoute = StudentsRouteImport.update({
+  id: '/students',
+  path: '/students',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamRoute = TeamRouteImport.update({
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
@@ -192,6 +201,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/resources'
+    | '/students'
     | '/team'
     | '/coding-usernames'
     | '/s/$slug'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/resources'
+    | '/students'
     | '/team'
     | '/coding-usernames'
     | '/s/$slug'
@@ -230,6 +241,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/resources'
+    | '/students'
     | '/team'
     | '/coding-usernames'
     | '/s/$slug'
@@ -250,6 +262,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ResourcesRoute: typeof ResourcesRoute
+  StudentsRoute: typeof StudentsRoute
   TeamRoute: typeof TeamRoute
   CodingUsernamesLazyRoute: typeof CodingUsernamesLazyRoute
   SSlugRoute: typeof SSlugRoute
@@ -356,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/students': {
+      id: '/students'
+      path: '/students'
+      fullPath: '/students'
+      preLoaderRoute: typeof StudentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -394,6 +414,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ResourcesRoute: ResourcesRoute,
+  StudentsRoute: StudentsRoute,
   TeamRoute: TeamRoute,
   CodingUsernamesLazyRoute: CodingUsernamesLazyRoute,
   SSlugRoute: SSlugRoute,

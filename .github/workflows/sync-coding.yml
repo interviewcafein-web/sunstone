@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 90
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # The job's own token: lets the Home feed read each student's GitHub repositories,
+      # commits and deployments (scripts/_github-activity.ts). Read-only use of public data.
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Check secrets
         id: secrets

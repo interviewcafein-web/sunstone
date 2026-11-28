@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import {
   Bar,
@@ -13,18 +13,13 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Award,
   BookOpenCheck,
   CalendarCheck,
-  Building2,
   CalendarDays,
   Check,
   ChevronRight,
-  CircleDashed,
   Folder,
   FolderTree,
-  LayoutDashboard,
-  NotebookPen,
   ClipboardCheck,
   Search,
   ShieldAlert,
@@ -44,14 +39,11 @@ import { DeliverySection } from '@/components/assessments/DeliverySection';
 import { ExamsTab } from '@/components/assessments/ExamsSection';
 import { Avatar } from '@/components/common/Avatar';
 import { AnimatedRing } from '@/components/common/AnimatedRing';
-import { batchLabel, cohortLabel, cohortYears, parseBatch } from '@/lib/cohorts';
+import { cohortLabel } from '@/lib/cohorts';
+import { lmsBatch, type CampusViewId } from '@/lib/campusHub';
 import { PeriodFilter, inPeriod, type PeriodChoice } from '@/components/assessments/PeriodFilter';
-import { CampusLogo } from '@/components/common/CampusLogo';
-import { PainPoints } from '@/components/insights/PainPoints';
-import { useInsightRows } from '@/hooks/useInsightRows';
-import { findPainPoints, groupBy, groupStats, type PainPoint } from '@/lib/insights';
 import { INTEGRITY_NOTE, integrityOf, type Integrity } from '@/lib/integrity';
-import { Sparkline, TrendDelta, lastChange } from '@/components/common/Sparkline';
+import { Sparkline, lastChange } from '@/components/common/Sparkline';
 import {
   CATEGORY_LABELS,
   CATEGORY_STYLES,
@@ -62,11 +54,9 @@ import {
   scoreFill,
   scoreTone,
   useCampusDetail,
-  useCampusOverview,
   useStudentMetrics,
   useTestDetail,
   type CampusDetail,
-  type CampusOverview,
   type CampusStudentRow,
   type CampusTest,
   type SubjectTest,
@@ -76,15 +66,12 @@ import {
   type TestStatus,
 } from '@/lib/assessments';
 import { useTour } from '@/hooks/useTour';
-import { useSession } from '@/lib/session';
 import { chartColors, useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { InlineLoader, PageLoader } from '@/components/common/PageLoader';
 
 const route = getRouteApi('/campuses');
 
-const heroClass =
-  'hero-glow from-brand-700 via-brand-700 to-brand-900 relative overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-[0_20px_50px_-20px_rgb(16_38_70/0.6)] sm:p-7';
 const panel = 'shadow-card bg-surface rounded-2xl border border-slate-200';
 
 function Loading({
@@ -139,15 +126,15 @@ function HeroStat({
 }) {
   const change = trend ? lastChange(trend) : null;
   return (
-    <div className="hover-lift relative flex flex-col-reverse overflow-hidden rounded-xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-      <dt className="text-brand-100 mt-0.5 flex items-center gap-1.5 text-xs">
-        <Icon className="text-brand-200 size-3.5" aria-hidden />
+    <div className="hover-lift bg-surface relative flex flex-col-reverse overflow-hidden rounded-xl border border-slate-200 p-3">
+      <dt className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+        <Icon className="text-brand-600 dark:text-brand-300 size-3.5" aria-hidden />
         {label}
         {change !== null && change !== 0 && (
           <span
             className={cn(
               'ml-auto font-semibold',
-              change > 0 ? 'text-emerald-300' : 'text-red-300'
+              change > 0 ? 'text-emerald-600' : 'text-red-600'
             )}
             title="Change since last week"
           >
@@ -158,7 +145,7 @@ function HeroStat({
       </dt>
       <dd className="text-2xl font-bold tabular-nums">
         {value}
-        {note && <span className="text-brand-200 ml-1 text-sm font-medium">{note}</span>}
+        {note && <span className="ml-1 text-sm font-medium text-slate-400">{note}</span>}
       </dd>
       {trend && trend.filter((point) => point !== null).length > 1 && (
         <Sparkline
@@ -167,245 +154,14 @@ function HeroStat({
           height={30}
           percent={percentTrend}
           stretch
-          color="rgb(255 255 255 / 0.9)"
-          className="pointer-events-none absolute inset-x-0 bottom-0 opacity-30"
+          className="text-brand-500 pointer-events-none absolute inset-x-0 bottom-0 opacity-25"
         />
       )}
     </div>
   );
 }
 
-/** Campuses: every campus at a glance, then one campus's PRIME journey. */
-export default function AssessmentsPage() {
-  const search = route.useSearch();
-  const navigate = route.useNavigate();
-  const session = useSession().data;
-  const overview = useCampusOverview();
-
-  // A campus team with one campus has nothing to choose: open it.
-  const onlyCampus = session?.campuses?.length === 1 ? session.campuses[0].id : undefined;
-  useEffect(() => {
-    if (!search.campus && onlyCampus) {
-      navigate({ search: { campus: onlyCampus }, replace: true });
-    }
-  }, [search.campus, onlyCampus, navigate]);
-
-  if (search.campus) {
-    const picked = overview.data?.campuses.find((campus) => campus.id === search.campus);
-    return <CampusView campusId={search.campus} name={picked?.name} logo={picked?.logo} />;
-  }
-  if (overview.isPending) return <Loading label="Loading campuses…" />;
-  if (overview.isError) return <Problem message={overview.error.message} />;
-
-  const { campuses, syncedAt } = overview.data;
-  const active = campuses.filter((campus) => campus.tests > 0);
-  const totals = active.reduce(
-    (sum, campus) => ({
-      tests: sum.tests + campus.tests,
-      submissions: sum.submissions + campus.submissions,
-      expected: sum.expected + campus.expected,
-    }),
-    { tests: 0, submissions: 0, expected: 0 }
-  );
-
-  return (
-    <div className="rise-stagger space-y-5">
-      <section className={heroClass}>
-        <p className="text-brand-200 text-xs font-semibold tracking-[0.2em] uppercase">Campuses</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-          Every Campus at a Glance
-        </h1>
-        <p className="text-brand-100 mt-2 max-w-2xl text-sm">
-          PRIME Mock Tests, attendance, exams and AMCAT for each campus, from the Sunstone LMS. Open
-          a campus for its full journey.{syncedAt && ` Updated ${lmsDate(syncedAt, true)}.`}
-        </p>
-        <dl className="relative mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <HeroStat
-            icon={Building2}
-            label="Campuses with Tests"
-            value={String(active.length)}
-            note={`of ${campuses.length}`}
-          />
-          <HeroStat
-            icon={BookOpenCheck}
-            label="Tests Held"
-            value={totals.tests.toLocaleString('en-IN')}
-          />
-          <HeroStat
-            icon={ClipboardCheck}
-            label="Submissions"
-            value={totals.submissions.toLocaleString('en-IN')}
-          />
-          <HeroStat
-            icon={Users}
-            label="Participation"
-            value={`${percent(totals.submissions, totals.expected)}%`}
-          />
-        </dl>
-      </section>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {campuses.map((campus) => (
-          <CampusCard key={campus.id} campus={campus} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const HEALTH = [
-  { min: 75, label: 'On Track', chip: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  { min: 50, label: 'Needs Attention', chip: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  { min: 0, label: 'At Risk', chip: 'bg-red-50 text-red-700 ring-red-200' },
-];
-
-function CampusCard({ campus }: { campus: CampusOverview }) {
-  const participation = campus.expected ? percent(campus.submissions, campus.expected) : null;
-  const scores = [participation, campus.avg_pct, campus.attendance_pct].filter(
-    (value): value is number => value !== null
-  );
-  const overall = scores.length
-    ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length)
-    : null;
-  const health = overall === null ? undefined : HEALTH.find((level) => overall >= level.min);
-  const accent = scoreFill(overall);
-  const inPrime = campus.students ? (campus.in_prime / campus.students) * 100 : 0;
-
-  return (
-    <Link
-      to="/campuses"
-      search={{ campus: campus.id }}
-      className={cn(
-        panel,
-        'group hover:border-brand-300 relative isolate block overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_48px_-24px_rgb(16_38_70/0.45)]',
-        !campus.tests && 'opacity-75'
-      )}
-    >
-      {/* Health colour: a strip along the top and a soft glow in the corner. */}
-      <span
-        aria-hidden
-        className="absolute inset-x-0 top-0 h-1"
-        style={{ background: `linear-gradient(90deg, ${accent}, ${accent}55)` }}
-      />
-      <span
-        aria-hidden
-        className="absolute -top-20 -right-16 -z-10 size-48 rounded-full opacity-[0.13] blur-2xl transition-opacity duration-300 group-hover:opacity-25"
-        style={{ background: accent }}
-      />
-
-      <div className="p-5">
-        <div className="flex items-start gap-3">
-          <CampusLogo name={campus.name} logo={campus.logo} className="size-12" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <p className="line-clamp-1 font-semibold text-slate-900" title={campus.name}>
-                {campus.name}
-              </p>
-              <ChevronRight
-                className="group-hover:text-brand-600 mt-0.5 size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </div>
-            <div className="mt-1.5 flex items-center gap-2">
-              <span className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-slate-200">
-                <span
-                  className="bar-fill bg-brand-500 block h-full rounded-full"
-                  style={{ width: `${inPrime}%` }}
-                />
-              </span>
-              <span className="truncate text-xs text-slate-500 tabular-nums">
-                {campus.in_prime.toLocaleString('en-IN')} of{' '}
-                {campus.students.toLocaleString('en-IN')} in PRIME
-              </span>
-              {health && (
-                <span
-                  className={cn(
-                    'ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1',
-                    health.chip
-                  )}
-                >
-                  {health.label}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {campus.tests ? (
-          <>
-            <div className="mt-5 grid grid-cols-3 gap-2">
-              {[
-                { label: 'Participation', value: participation, icon: Users },
-                { label: 'Avg Score', value: campus.avg_pct, icon: Target },
-                { label: 'Attendance', value: campus.attendance_pct, icon: CalendarCheck },
-              ].map(({ label, value, icon: Icon }) => (
-                <div
-                  key={label}
-                  className="flex flex-col items-center rounded-xl bg-slate-50 px-1 pt-3 pb-2 ring-1 ring-slate-100 transition group-hover:bg-slate-100/70"
-                >
-                  <Ring value={value} size={60} />
-                  <span className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                    <Icon className="size-3 text-slate-400" aria-hidden />
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="bg-brand-500/10 text-brand-700 dark:text-brand-200 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold">
-                <BookOpenCheck className="size-3.5" aria-hidden />
-                {campus.tests} tests
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
-                <CalendarDays className="size-3.5" aria-hidden />
-                Last test {lmsDate(campus.last_test_at)}
-              </span>
-            </div>
-          </>
-        ) : (
-          <p className="mt-5 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-4 text-sm text-slate-500">
-            <CircleDashed className="size-4" aria-hidden />
-            No PRIME domain tests released yet
-          </p>
-        )}
-
-        {(campus.attendance_weeks.length > 1 || campus.test_weeks.length > 1) && (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {[
-              { label: 'Attendance, Weekly', values: campus.attendance_weeks },
-              { label: 'Tests, Weekly', values: campus.test_weeks },
-            ].map(({ label, values }) => (
-              <div key={label} className="rounded-xl border border-slate-200/80 px-3 pt-2 pb-1">
-                <p className="flex items-center justify-between gap-1 text-[11px] text-slate-500">
-                  <span className="truncate">{label}</span>
-                  <TrendDelta values={values} unit="%" />
-                </p>
-                {values.length > 1 ? (
-                  <Sparkline values={values} width={150} height={32} className="mt-1 w-full" />
-                ) : (
-                  <p className="py-2 text-xs text-slate-400">Not enough weeks yet</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </Link>
-  );
-}
-
 const CATEGORIES: TestCategory[] = ['assignment', 'test', 'mcq', 'amcat_mock'];
-
-const TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'subject', label: 'PRIME Mock Test', icon: Trophy },
-  { id: 'modules', label: 'Practice Test and MCQs', icon: FolderTree },
-  { id: 'amcat', label: 'AMCAT', icon: Award },
-  { id: 'exams', label: 'Exams', icon: NotebookPen },
-  { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
-  { id: 'students', label: 'Students', icon: Users },
-] as const;
 
 const isOut = (test: CampusTest) => test.status === 'completed' || test.status === 'live';
 
@@ -456,37 +212,30 @@ function CategoryChip({ category }: { category: TestCategory }) {
   );
 }
 
-function CampusView({
+/**
+ * One section of one campus, from the LMS: the campus page's Overview (journey, up next,
+ * Learning & Practice), PRIME Mock Tests, Practice Tests and MCQs, university exams,
+ * attendance, AMCAT rounds, the class delivery summary and each student's tests.
+ */
+export function CampusSection({
   campusId,
-  name,
-  logo,
+  view,
+  program,
+  batch,
 }: {
   campusId: number;
-  name?: string;
-  logo?: string | null;
+  view: CampusViewId;
+  program?: string;
+  batch?: number;
 }) {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const detail = useCampusDetail(campusId, search.batch);
-  // On narrow screens the tab bar scrolls sideways; keep the open tab in view.
-  const tabBar = useRef<HTMLElement>(null);
-  const openTab = search.tab ?? 'overview';
-  useEffect(() => {
-    const bar = tabBar.current;
-    const active = bar?.querySelector<HTMLElement>('[aria-current="page"]');
-    // Scroll only the bar sideways, never the page.
-    if (bar && active) {
-      bar.scrollTo({
-        left: active.offsetLeft - (bar.clientWidth - active.clientWidth) / 2,
-        behavior: 'smooth',
-      });
-    }
-  }, [openTab, detail.data]);
-  useTour('campus', Boolean(detail.data));
+  const lms = lmsBatch(program, batch);
+  const detail = useCampusDetail(campusId, lms);
+  useTour('campus', Boolean(detail.data) && view === 'overview');
   const set = (patch: Partial<typeof search>) =>
     navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
-  const tab = TABS.some((item) => item.id === search.tab) ? search.tab! : 'overview';
-  // Year, term and name filters shared by the test tabs (kept in the address).
+  // Year, term and name filters shared by the test sections (kept in the address).
   const choice: PeriodChoice = { year: search.year, term: search.term, q: search.q };
   const setChoice = (next: PeriodChoice) => set({ year: next.year, term: next.term, q: next.q });
 
@@ -494,114 +243,19 @@ function CampusView({
   if (detail.isError) return <Problem message={detail.error.message} />;
 
   const data = detail.data;
-  const { summary, batches, syncedAt } = data;
   const open = (test: CampusTest) => isOut(test) && set({ test: test.ids.join(',') });
 
   return (
-    <div className="rise-stagger space-y-5">
-      <section className={heroClass}>
-        <nav aria-label="Breadcrumb" className="text-brand-100 flex items-center gap-1.5 text-sm">
-          <Link to="/campuses" className="hover:text-white hover:underline">
-            Campuses
-          </Link>
-          <ChevronRight className="size-3.5" aria-hidden />
-          <span className="font-medium text-white">{name ?? 'Campus'}</span>
-        </nav>
-        <h1 className="mt-2 flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-          {name && <CampusLogo name={name} logo={logo} className="size-12 sm:size-14" />}
-          {name ?? 'Campus'}
-        </h1>
-        <p className="text-brand-100 mt-1 text-sm">
-          PRIME domain journey ·{' '}
-          {data.subjects.map((subject) => subject.name).join(', ') || 'Prime Domain Coding'}
-          {syncedAt && ` · updated ${lmsDate(syncedAt, true)}`}
-        </p>
-
-        {batches.length > 1 && (
-          <BatchPicker
-            batches={batches}
-            value={search.batch}
-            onChange={(batch) => set({ batch, test: undefined })}
-          />
-        )}
-
-        <dl
-          className="relative mt-5 grid grid-cols-2 gap-3 md:grid-cols-5"
-          data-tour="campus-tiles"
-        >
-          <HeroStat
-            icon={BookOpenCheck}
-            label="Tests Held"
-            value={String(summary.tests)}
-            note={summary.scheduled ? `+${summary.scheduled} scheduled` : undefined}
-            trend={data.timeline.map((week) => week.tests)}
-            percentTrend={false}
-          />
-          <HeroStat
-            icon={Users}
-            label="Participation"
-            value={`${percent(summary.submissions, summary.expected)}%`}
-            note={`${summary.submissions.toLocaleString('en-IN')} subs`}
-            trend={data.timeline.map((week) => week.participation)}
-          />
-          <HeroStat
-            icon={Target}
-            label="Average Score"
-            value={summary.avg_pct === null ? '—' : `${summary.avg_pct}%`}
-            trend={data.timeline.map((week) => week.avg_pct)}
-          />
-          <HeroStat
-            icon={CalendarCheck}
-            label="Attendance"
-            value={data.attendance.pct === null ? '—' : `${data.attendance.pct}%`}
-            note={
-              data.attendance.prime_pct === null ? undefined : `PRIME ${data.attendance.prime_pct}%`
-            }
-            trend={data.attendance.weeks.slice(-10).map((week) => week.pct)}
-          />
-          <HeroStat
-            icon={CalendarDays}
-            label="Learning & Practice Started"
-            value={`${percent(summary.modules_started, summary.modules)}%`}
-            note={`${summary.modules_started}/${summary.modules} modules`}
-          />
-        </dl>
-      </section>
-
-      <nav
-        ref={tabBar}
-        aria-label="Campus sections"
-        data-tour="campus-tabs"
-        className="relative flex gap-1 overflow-x-auto border-b border-slate-200 scrollbar-none"
-      >
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => set({ tab: id === 'overview' ? undefined : id })}
-            aria-current={tab === id ? 'page' : undefined}
-            className={cn(
-              '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition',
-              tab === id
-                ? 'border-brand-700 text-brand-700 dark:text-brand-300'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            )}
-          >
-            <Icon className="size-4" aria-hidden />
-            {label}
-            {id === 'subject' && <Count n={data.subjectTests.length} />}
-            {id === 'students' && <Count n={data.students.length} />}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'overview' && (
+    <>
+      {view === 'overview' && (
         <>
-          {name && <CampusPainPoints campus={name} batch={search.batch} tests={allTests(data)} />}
-          <OverviewTab data={data} onOpen={open} onTab={(id) => set({ tab: id })} />
+          <CampusStats data={data} />
+          <IntegrityNotice tests={allTests(data)} />
+          <OverviewTab data={data} onOpen={open} onTab={(id) => set({ view: id })} />
         </>
       )}
-      {tab === 'subject' && (
+      {view === 'syllabus' && <DeliverySection data={data.delivery} />}
+      {view === 'mock' && (
         <SubjectTestsTab
           tests={data.subjectTests}
           onOpen={open}
@@ -609,7 +263,7 @@ function CampusView({
           onChoice={setChoice}
         />
       )}
-      {tab === 'modules' && (
+      {view === 'practice' && (
         <ModulesTab
           data={data}
           onOpen={open}
@@ -619,10 +273,10 @@ function CampusView({
           onChoice={setChoice}
         />
       )}
-      {tab === 'exams' && <ExamsTab data={data.exams} />}
-      {tab === 'attendance' && <AttendanceTab data={data.attendance} />}
-      {tab === 'amcat' && <AmcatTab data={data.amcat} choice={choice} onChoice={setChoice} />}
-      {tab === 'students' && (
+      {view === 'exam' && <ExamsTab data={data.exams} />}
+      {view === 'attendance' && <AttendanceTab data={data.attendance} />}
+      {view === 'amcat' && <AmcatTab data={data.amcat} choice={choice} onChoice={setChoice} />}
+      {view === 'students' && (
         <StudentsTab
           students={data.students}
           mocks={data.subjectTests}
@@ -633,160 +287,97 @@ function CampusView({
       {search.test && (
         <TestPanel
           campusId={campusId}
-          batch={search.batch}
+          batch={lms}
           test={search.test}
           onClose={() => set({ test: undefined })}
         />
       )}
-    </div>
+    </>
   );
 }
 
-/**
- * This campus's (and batch's) pain points, from the same 360° model as the 360° page: its
- * students on all five fronts, with the batches compared when no batch is chosen.
- */
-function CampusPainPoints({
-  campus,
-  batch,
-  tests,
-}: {
-  campus: string;
-  /** "2025" or a cohort "BCA:2025". */
-  batch?: string;
-  /** The campus's tests, for unusual-score flags. */
-  tests: CampusTest[];
-}) {
-  const { rows, isPending } = useInsightRows();
-  const cohort = parseBatch(batch);
-  const { points, scope } = useMemo(() => {
-    const scoped = rows.filter(
-      (row) =>
-        row.student.campus === campus &&
-        (!cohort.year || row.student.batch === cohort.year) &&
-        (!cohort.program || row.student.course === cohort.program)
-    );
-    const stats = groupStats(campus, scoped);
-    const groups = batch
-      ? []
-      : groupBy(scoped, (row) => row.student.batch).filter((group) => group.students >= 5);
-    const flagged = tests.filter((test) => test.integrity);
-    const integrity: PainPoint[] = flagged.length
-      ? [
-          {
-            severity: flagged.some((test) => test.integrity!.level === 'high') ? 'high' : 'medium',
-            dimension: 'tests',
-            title: `${flagged.length} test${flagged.length === 1 ? ' has' : 's have'} unusually high scores`,
-            detail: `Possible copying in the open browser: ${flagged
-              .slice(0, 3)
-              .map((test) => test.name)
-              .join(
-                ', '
-              )}${flagged.length > 3 ? ` and ${flagged.length - 3} more` : ''}. Look for the badge on the test.`,
-            weight: 70 + flagged.length * 5,
-          },
-        ]
-      : [];
-    const points = [...findPainPoints(stats, groups, 'batches'), ...integrity].sort(
-      (a, b) => b.weight - a.weight
-    );
-    return { points, scope: stats };
-  }, [rows, campus, batch, tests, cohort.year, cohort.program]);
-
-  if (isPending) return <InlineLoader label="Finding pain points…" />;
-  if (!scope.students) return null;
+/** The campus in the LMS: tests, participation, score, attendance and modules started. */
+function CampusStats({ data }: { data: CampusDetail }) {
+  const { summary } = data;
   return (
-    <PainPoints
-      points={points}
-      columns={2}
-      limit={4}
-      scope={batch ? `${campus} · ${batchLabel(batch)}` : campus}
-      action={
-        <Link
-          to="/insights"
-          search={{ campus, batch: cohort.year }}
-          className="text-brand-700 dark:text-brand-300 inline-flex items-center gap-1 text-sm font-semibold hover:underline"
-        >
-          Full 360° View
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
-      }
-    />
+    <section className={cn(panel, 'p-5')}>
+      <h2 className="text-lg font-bold">In the LMS</h2>
+      <p className="text-sm text-slate-500">
+        PRIME domain journey ·{' '}
+        {data.subjects.map((subject) => subject.name).join(', ') || 'Prime Domain Coding'}
+        {data.syncedAt && ` · updated ${lmsDate(data.syncedAt, true)}`}
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5" data-tour="campus-tiles">
+        <HeroStat
+          icon={BookOpenCheck}
+          label="Tests Held"
+          value={String(summary.tests)}
+          note={summary.scheduled ? `+${summary.scheduled} scheduled` : undefined}
+          trend={data.timeline.map((week) => week.tests)}
+          percentTrend={false}
+        />
+        <HeroStat
+          icon={Users}
+          label="Participation"
+          value={`${percent(summary.submissions, summary.expected)}%`}
+          note={`${summary.submissions.toLocaleString('en-IN')} subs`}
+          trend={data.timeline.map((week) => week.participation)}
+        />
+        <HeroStat
+          icon={Target}
+          label="Average Score"
+          value={summary.avg_pct === null ? '—' : `${summary.avg_pct}%`}
+          trend={data.timeline.map((week) => week.avg_pct)}
+        />
+        <HeroStat
+          icon={CalendarCheck}
+          label="Attendance"
+          value={data.attendance.pct === null ? '—' : `${data.attendance.pct}%`}
+          note={
+            data.attendance.prime_pct === null ? undefined : `PRIME ${data.attendance.prime_pct}%`
+          }
+          trend={data.attendance.weeks.slice(-10).map((week) => week.pct)}
+        />
+        <HeroStat
+          icon={CalendarDays}
+          label="Learning & Practice Started"
+          value={`${percent(summary.modules_started, summary.modules)}%`}
+          note={`${summary.modules_started}/${summary.modules} modules`}
+        />
+      </dl>
+    </section>
   );
 }
 
-const pillClass = (on: boolean) =>
-  cn(
-    'rounded-full px-3 py-1 text-xs font-semibold transition',
-    on ? 'text-brand-800 bg-white' : 'bg-white/10 text-white hover:bg-white/20'
-  );
-
-/**
- * Batches in two steps: the programs first (All batches, B.Tech, BCA…), then that program's
- * years (All years, 2025–29…) once one is picked. Values: "B.Tech:" or "B.Tech:2025".
- */
-function BatchPicker({
-  batches,
-  value,
-  onChange,
-}: {
-  batches: CampusDetail['batches'];
-  value?: string;
-  onChange: (batch: string | undefined) => void;
-}) {
-  const { program } = parseBatch(value);
-  const programs = [...new Set(batches.map((batch) => batch.program))].map((name) => ({
-    name,
-    students: batches
-      .filter((batch) => batch.program === name)
-      .reduce((sum, batch) => sum + batch.students, 0),
-  }));
-  const cohorts = batches.filter((batch) => batch.program === program);
+/** Tests whose scores look copied (src/lib/integrity.ts): a warning above the campus's tests. */
+function IntegrityNotice({ tests }: { tests: CampusTest[] }) {
+  const flagged = tests.filter((test) => test.integrity);
+  if (!flagged.length) return null;
+  const high = flagged.some((test) => test.integrity!.level === 'high');
   return (
-    <div className="mt-4 space-y-2" data-tour="campus-batches">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Program">
-        <button type="button" onClick={() => onChange(undefined)} className={pillClass(!value)}>
-          All Batches
-        </button>
-        {programs.map(({ name, students }) => (
-          <button
-            key={name}
-            type="button"
-            title={`${students} students`}
-            onClick={() => onChange(`${name}:`)}
-            className={pillClass(program === name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {program && cohorts.length > 1 && (
-        <div
-          className="animate-rise flex flex-wrap items-center gap-1.5 border-l-2 border-white/25 pl-3"
-          role="group"
-          aria-label={`${program} batches`}
-        >
-          <button
-            type="button"
-            onClick={() => onChange(`${program}:`)}
-            className={pillClass(value === `${program}:`)}
-          >
-            All Years
-          </button>
-          {cohorts.map((batch) => (
-            <button
-              key={batch.key}
-              type="button"
-              title={`${batch.program} admitted ${batch.year} · ${batch.students} students`}
-              onClick={() => onChange(batch.key)}
-              className={pillClass(value === batch.key)}
-            >
-              {cohortYears(batch.program, batch.year)}
-            </button>
-          ))}
-        </div>
+    <p
+      role="status"
+      className={cn(
+        'flex items-start gap-2 rounded-xl border px-4 py-3 text-sm',
+        high
+          ? 'border-red-200 bg-red-50 text-red-900'
+          : 'border-amber-200 bg-amber-50 text-amber-900'
       )}
-    </div>
+    >
+      <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        <b>
+          {flagged.length} test{flagged.length === 1 ? ' has' : 's have'} unusually high scores.
+        </b>{' '}
+        Possible copying in the open browser:{' '}
+        {flagged
+          .slice(0, 3)
+          .map((test) => test.name)
+          .join(', ')}
+        {flagged.length > 3 ? ` and ${flagged.length - 3} more` : ''}. Look for the badge on the
+        test.
+      </span>
+    </p>
   );
 }
 
@@ -795,14 +386,6 @@ function NothingInPeriod() {
     <p className={cn(panel, 'p-5 text-sm text-slate-500')}>
       Nothing in this period. Pick another year or term, or clear the filter.
     </p>
-  );
-}
-
-function Count({ n }: { n: number }) {
-  return (
-    <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600 tabular-nums">
-      {n}
-    </span>
   );
 }
 
@@ -894,7 +477,7 @@ function OverviewTab({
 }: {
   data: CampusDetail;
   onOpen: (test: CampusTest) => void;
-  onTab: (tab: string) => void;
+  onTab: (view: CampusViewId) => void;
 }) {
   const colors = chartColors(useTheme());
   const tests = allTests(data);
@@ -1047,10 +630,10 @@ function OverviewTab({
           </div>
           <button
             type="button"
-            onClick={() => onTab('modules')}
+            onClick={() => onTab('practice')}
             className="text-brand-700 dark:text-brand-300 text-sm font-semibold hover:underline"
           >
-            Open Practice Test and MCQs →
+            Open Practice Tests &amp; MCQs →
           </button>
         </div>
         {data.subjects.map((subject) => (
@@ -1060,8 +643,6 @@ function OverviewTab({
           </div>
         ))}
       </section>
-
-      <DeliverySection data={data.delivery} />
     </div>
   );
 }

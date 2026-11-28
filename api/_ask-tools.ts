@@ -7,7 +7,7 @@ import type { Viewer } from './_auth';
 import { db } from './_db';
 import type { ToolSpec } from './_ai';
 import { campus, campuses, metrics, student } from './assessments';
-import { listStudents } from './_roster';
+import { NOT_LEFT_OUT, listStudents } from './_roster';
 import { cohortLabel } from '../src/lib/cohorts';
 import {
   DIMENSIONS,
@@ -62,7 +62,7 @@ export class Context {
         `select s.campus_id as id, min(s.campus) as name, min(trim(c.code)) as code,
                 s.program, s.admission_year as year, count(*)::int as students
          from students s left join campuses c on c.id = s.campus_id
-         where s.on_platform and s.campus_id is not null
+         where s.on_platform and s.campus_id is not null and ${NOT_LEFT_OUT('s.program')}
            and ($1::int[] is null or s.campus_id = any($1::int[]))
          group by s.campus_id, s.program, s.admission_year`,
         [this.viewer.campusIds]
@@ -502,7 +502,7 @@ async function findStudentsTool(context: Context, args: Args): Promise<Result> {
   const limit = Math.min(25, Math.max(1, num(args.limit) ?? 15));
   return {
     scope: scope.label,
-    link: scope.campus ? `/campuses?campus=${scope.campus.id}` : '/insights',
+    link: scope.campus ? `/campuses?campus=${scope.campus.id}` : '/campuses',
     matches: rows.length,
     shown: Math.min(limit, rows.length),
     students: rows.slice(0, limit).map((row) => ({
@@ -596,7 +596,7 @@ async function painPointsTool(context: Context, args: Args): Promise<Result> {
   const points = findPainPoints(stats, groups, byCampus ? 'campuses' : 'batches');
   const link = scope.campus
     ? `/campuses?campus=${scope.campus.id}${scope.batch ? `&batch=${encodeURIComponent(scope.batch)}` : ''}`
-    : '/insights';
+    : '/campuses';
   return {
     scope: scope.label,
     link,

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
+  Activity,
   Award,
   CalendarCheck,
   Check,
@@ -29,6 +30,7 @@ import { Card, formatNumber } from '@/components/coding/ui';
 import { HandleForm } from '@/components/profile/HandleForm';
 import { PlatformLogo } from '@/components/profile/PlatformLogo';
 import { StatusTags } from '@/components/students/StatusTags';
+import { Feed } from '@/components/home/Feed';
 import { useCodingProfiles } from '@/hooks/useCodingProfiles';
 import { useTour } from '@/hooks/useTour';
 import { useStudents } from '@/hooks/useStudents';
@@ -50,9 +52,15 @@ import { InlineLoader } from '@/components/common/PageLoader';
 const route = getRouteApi('/profile');
 
 type Tab = 'overview' | PlatformId;
-export type Category = 'coding' | 'assessments' | 'attendance';
+export type Category = 'timeline' | 'coding' | 'assessments' | 'attendance';
 
 const CATEGORIES: { id: Category; label: string; hint: string; icon: typeof LayoutGrid }[] = [
+  {
+    id: 'timeline',
+    label: 'Timeline',
+    hint: 'Everything they did, newest first',
+    icon: Activity,
+  },
   { id: 'coding', label: 'Coding', hint: 'LeetCode, GeeksforGeeks, GitHub and more', icon: Code2 },
   {
     id: 'assessments',
@@ -126,9 +134,7 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
   // Staff see three sections for a student: coding, assessments (LMS) and attendance.
   const showCategories = Boolean(student) && signedIn;
   const [ownCategory, setOwnCategory] = useState<Category>();
-  const category: Category = showCategories
-    ? (view ?? ownCategory ?? (hasHandles ? 'coding' : 'assessments'))
-    : 'coding';
+  const category: Category = showCategories ? (view ?? ownCategory ?? 'timeline') : 'coding';
   const setCategory = (next: Category) => (onView ? onView(next) : setOwnCategory(next));
   const [section, setSection] = useState<StudentSection>('tests');
   useTour('student', showCategories);
@@ -250,7 +256,7 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
       {showCategories && (
         <nav
           aria-label="Profile sections"
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
           data-tour="student-sections"
         >
           {CATEGORIES.map(({ id, label, hint, icon: Icon }) => {
@@ -383,6 +389,18 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
         </div>
       )}
 
+      {category === 'timeline' && student && (
+        <div key="timeline" className="animate-rise">
+          <div className="bg-surface overflow-hidden rounded-2xl border border-slate-200">
+            <Feed
+              filters={{ student: student.slug }}
+              compact
+              empty={`Nothing yet for ${student.name.split(' ')[0]}. Code, projects, coding activity, PRIME tests, AMCAT, offers and exam marks show here as they come in.`}
+            />
+          </div>
+        </div>
+      )}
+
       {category === 'attendance' && student && (
         <div key="attendance" className="animate-rise">
           <StudentAssessments username={student.slug} section="attendance" />
@@ -410,7 +428,7 @@ function Breadcrumbs({ name, campus, batch, platform, onOverview }: BreadcrumbsP
     {
       key: 'students',
       node: (
-        <Link to="/" className={crumbLink}>
+        <Link to="/students" className={crumbLink}>
           Students
         </Link>
       ),
@@ -420,7 +438,7 @@ function Breadcrumbs({ name, campus, batch, platform, onOverview }: BreadcrumbsP
     crumbs.push({
       key: 'campus',
       node: (
-        <Link to="/" search={{ campus }} className={crumbLink}>
+        <Link to="/students" search={{ campus }} className={crumbLink}>
           {campus}
         </Link>
       ),
@@ -430,7 +448,7 @@ function Breadcrumbs({ name, campus, batch, platform, onOverview }: BreadcrumbsP
     crumbs.push({
       key: 'batch',
       node: (
-        <Link to="/" search={{ campus, batch }} className={crumbLink}>
+        <Link to="/students" search={{ campus, batch }} className={crumbLink}>
           Batch {batch}
         </Link>
       ),

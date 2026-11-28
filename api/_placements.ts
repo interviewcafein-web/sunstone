@@ -9,6 +9,7 @@
 
 import { type Viewer } from './_auth';
 import { currentApp } from './_app';
+import { LEFT_OUT_PROGRAMS } from './_roster';
 import { db, together } from './_db';
 import { metricsByCampus } from './assessments';
 import { snapshot, type WaitUntil } from './_snapshot';
@@ -165,7 +166,7 @@ export async function placementRows(): Promise<{
       (select coalesce(array_agg(c.cohort order by c.cohort_id), '{}') from student_cohorts c
         where c.lms_user_id = s.lms_user_id) as cohorts
     from students s join season using (program, admission_year)
-    where s.on_platform`;
+    where s.on_platform and not (s.program = any(${LEFT_OUT_PROGRAMS}))`;
   const offersQuery = db()`
     select p.*, p.selected_on::text as selected, p.joining_on::text as joining_date
     from placements p join students s using (lms_user_id) where s.on_platform

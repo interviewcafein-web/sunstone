@@ -1,13 +1,13 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
 
 import { RequireLogin } from '@/components/common/RequireLogin';
-import AssessmentsPage from '@/pages/AssessmentsPage';
+import CampusHubPage from '@/pages/CampusHubPage';
 
-// The campuses page (and its charts) downloads only when someone opens it.
+// The Campuses page (and its charts) downloads only when someone opens it.
 export const Route = createLazyFileRoute('/campuses')({
   component: () => (
     <RequireLogin>
-      <AssessmentsPage />
+      <CampusHubPage />
     </RequireLogin>
   ),
 });

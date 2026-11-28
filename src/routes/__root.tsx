@@ -1,14 +1,5 @@
 import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
-import {
-  BriefcaseBusiness,
-  Building2,
-  Code2,
-  Flag,
-  Library,
-  LogIn,
-  Radar,
-  Users,
-} from 'lucide-react';
+import { BriefcaseBusiness, Building2, Flag, House, Library, LogIn, Users } from 'lucide-react';
 
 import { AskVertex } from '@/components/ask/AskVertex';
 import { AppBanner } from '@/components/common/AppBanner';
@@ -25,10 +16,9 @@ export const Route = createRootRoute({
 });
 
 const NAV = [
-  { to: '/', label: 'Students', icon: Users, exact: true },
+  { to: '/', label: 'Home', icon: House, exact: true },
+  { to: '/students', label: 'Students', icon: Users, exact: false },
   { to: '/campuses', label: 'Campuses', icon: Building2, exact: false },
-  { to: '/insights', label: '360° View', icon: Radar, exact: false },
-  { to: '/prime', label: 'PRIME Coding', icon: Code2, exact: false },
   { to: '/placements', label: 'Placements', icon: BriefcaseBusiness, exact: false },
   { to: '/issues', label: 'Issues', icon: Flag, exact: false },
   { to: '/resources', label: 'Resources', icon: Library, exact: false },
@@ -93,7 +83,7 @@ function RootComponent() {
                   <Link
                     key={to}
                     to={to}
-                    data-tour={`nav-${to === '/' ? 'students' : to.slice(1)}`}
+                    data-tour={`nav-${to === '/' ? 'home' : to.slice(1)}`}
                     className={navItem}
                     activeProps={navItemActive}
                     activeOptions={{ exact, includeSearch: false }}

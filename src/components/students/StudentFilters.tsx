@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 
-import type { StudentsSearch } from '@/routes/index';
+import type { StudentsSearch } from '@/routes/students';
 import { cn } from '@/lib/utils';
 
 type FilterKey = 'campus' | 'course' | 'batch' | 'placed' | 'group';

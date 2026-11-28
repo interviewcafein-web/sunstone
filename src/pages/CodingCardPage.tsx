@@ -65,7 +65,7 @@ export default function CodingCardPage() {
       <nav aria-label="Breadcrumb" className="text-sm">
         <ol className="flex flex-wrap items-center gap-1.5 text-slate-500">
           <li>
-            <Link to="/" className="hover:text-slate-900 hover:underline">
+            <Link to="/students" className="hover:text-slate-900 hover:underline">
               Students
             </Link>
           </li>
@@ -74,7 +74,7 @@ export default function CodingCardPage() {
               <ChevronRight className="size-3.5" aria-hidden />
               <li>
                 <Link
-                  to="/"
+                  to="/students"
                   search={{ campus: student.campus }}
                   className="hover:text-slate-900 hover:underline"
                 >
