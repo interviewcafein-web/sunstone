@@ -33,12 +33,15 @@ const DARK_COLORS: Partial<Record<PlatformId, string>> = {
 export function PlatformLogo({
   platform,
   className,
+  onLight = false,
 }: {
   platform: PlatformId;
   className?: string;
+  /** Always on a white background (the QR page), so the dark-theme colours do not apply. */
+  onLight?: boolean;
 }) {
   const theme = useTheme();
   const { Icon, color } = LOGOS[platform];
-  const shown = (theme === 'dark' && DARK_COLORS[platform]) || color;
+  const shown = (theme === 'dark' && !onLight && DARK_COLORS[platform]) || color;
   return <Icon aria-hidden color={shown} className={cn('size-4 shrink-0', className)} />;
 }

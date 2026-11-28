@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  QrCode,
   Smartphone,
 } from 'lucide-react';
 
@@ -159,6 +160,10 @@ export function ProfileMenu({ user, onLogOut }: { user: SessionInfo; onLogOut: (
               <Compass className="size-4 text-slate-500" aria-hidden />
               Take the tour
             </button>
+            <Link to="/coding-qr" role="menuitem" className={item} onClick={() => setOpen(false)}>
+              <QrCode className="size-4 text-slate-500" aria-hidden />
+              Coding Profile QR
+            </Link>
             <Link to="/app" role="menuitem" className={item} onClick={() => setOpen(false)}>
               <Smartphone className="size-4 text-slate-500" aria-hidden />
               Get the Android App

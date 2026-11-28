@@ -138,6 +138,11 @@ function RootComponent() {
             <span>
               Stats from LeetCode, GeeksforGeeks, HackerRank, Codeforces, CodeChef and GitHub
             </span>
+            {user && (
+              <Link to="/coding-qr" className="font-medium hover:text-slate-700 hover:underline">
+                Coding Profile QR
+              </Link>
+            )}
             <Link to="/app" className="font-medium hover:text-slate-700 hover:underline">
               Android App
             </Link>
