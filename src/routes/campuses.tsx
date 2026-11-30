@@ -75,6 +75,7 @@ export const Route = createFileRoute('/campuses')({
       cycle: text(search.cycle, 40),
       pass: Number.isInteger(pass) && pass > 0 && pass <= 100 ? pass : undefined,
       track: text(search.track, 40),
+      elq: search.elq === 'apt' || search.elq === 'comm' ? search.elq : undefined,
     };
   },
 });

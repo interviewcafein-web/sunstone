@@ -67,8 +67,15 @@ const groupKey = (row: {
 const batchKey = (row: { campus_id: number; program: string; admission_year: number }) =>
   `${row.campus_id}|${row.program}|${row.admission_year}`;
 
+export type ElqPart = 'syllabus' | 'tests' | 'faculty' | 'students';
+
 export interface ElqTabProps {
   data: ElqResponse;
+  /** The section: syllabus vs delivery (with the batch table), tests, faculty or students. */
+  part: ElqPart;
+  /** Both tracks, or Aptitude or Communication only (kept in the address). */
+  track?: ElqTrack;
+  setTrack: (track: ElqTrack | undefined) => void;
   campus?: number;
   program?: string;
   batch?: number;
@@ -195,8 +202,19 @@ const coverage = (row: ElqGroup, all = false) => {
   return taught == null ? null : pct(taught, row.planned_hours);
 };
 
-export default function ElqTab({ data, campus, program, batch, scope, studentLink }: ElqTabProps) {
-  const [track, setTrack] = useState<ElqTrack | 'all'>('all');
+export default function ElqTab({
+  data,
+  part,
+  track: picked,
+  setTrack: pick,
+  campus,
+  program,
+  batch,
+  scope,
+  studentLink,
+}: ElqTabProps) {
+  const track: ElqTrack | 'all' = picked ?? 'all';
+  const setTrack = (id: ElqTrack | 'all') => pick(id === 'all' ? undefined : id);
   const inScope = <T extends { campus_id: number; program: string; admission_year: number }>(
     row: T
   ) =>
@@ -277,29 +295,43 @@ export default function ElqTab({ data, campus, program, batch, scope, studentLin
         </div>
       ) : (
         <>
-          <TrackCards groups={groups} />
-          <GroupsTable
-            groups={groups}
-            students={students}
-            scope={scope}
-            editable={data.canEditPlanned}
-            plannedSubjects={data.plannedSubjects}
-            campus={campus}
-            studentLink={studentLink}
-          />
-          <Syllabus groups={groups} modules={modules} allCampuses={allCampuses} scope={scope} />
-          <Tests tests={tests} allCampuses={allCampuses} scope={scope} />
-          <Trainers rows={trainers} groups={groups} scope={scope} />
-          <Students
-            students={students}
-            track={track}
-            allCampuses={allCampuses}
-            scope={scope}
-            studentLink={studentLink}
-          />
+          {part === 'syllabus' && (
+            <>
+              <TrackCards groups={groups} />
+              <GroupsTable
+                groups={groups}
+                students={students}
+                scope={scope}
+                editable={data.canEditPlanned}
+                plannedSubjects={data.plannedSubjects}
+                campus={campus}
+                studentLink={studentLink}
+              />
+              <Syllabus groups={groups} modules={modules} allCampuses={allCampuses} scope={scope} />
+            </>
+          )}
+          {part === 'tests' && <Tests tests={tests} allCampuses={allCampuses} scope={scope} />}
+          {part === 'faculty' && <Trainers rows={trainers} groups={groups} scope={scope} />}
+          {part === 'students' && (
+            <Students
+              students={students}
+              track={track}
+              allCampuses={allCampuses}
+              scope={scope}
+              studentLink={studentLink}
+            />
+          )}
         </>
       )}
     </>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <div className={cn(panel, 'border-dashed p-8 text-center')}>
+      <p className="text-sm text-slate-500">{text}</p>
+    </div>
   );
 }
 
@@ -953,7 +985,8 @@ function Tests({
     { header: 'Submitted %', value: (row) => pct(row.attempted, row.assigned) },
     { header: 'Average score %', value: (row) => row.avg_score },
   ];
-  if (!rows.length) return null;
+  if (!rows.length)
+    return <Empty text="No ELQ tests or assignments have been released here yet." />;
   return (
     <section className={cn(panel, 'p-5')}>
       <Title
@@ -1077,7 +1110,8 @@ function Trainers({
         .sort((a, b) => b.classes - a.classes),
     [rows, campusOf]
   );
-  if (!people.length) return null;
+  if (!people.length)
+    return <Empty text="No ELQ classes with a faculty name in the LMS timetable here yet." />;
   const columns: ExportColumn<(typeof people)[number]>[] = [
     { header: 'Faculty', value: (row) => row.trainer },
     { header: 'ELQ track', value: (row) => ELQ_LABEL[row.track] },
@@ -1181,7 +1215,8 @@ function Students({
       { header: `${ELQ_LABEL[id]} attendance %`, value: (row) => att(row[id]) },
     ]),
   ];
-  if (!shown.length && !needle) return null;
+  if (!shown.length && !needle)
+    return <Empty text="No ELQ test or attendance records for these students yet." />;
   const tracks = track === 'all' ? ELQ_TRACKS : [track];
   return (
     <section className={cn(panel, 'p-5')}>

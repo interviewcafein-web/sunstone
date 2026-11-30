@@ -53,6 +53,20 @@ const SKILLS = [
   { key: 'd', label: 'Domain' },
 ] as const;
 
+/** AMCAT skills shown on each PRIME program's page: ELQ is comms and aptitude, coding is domain. */
+export type AmcatFocus = 'all' | 'coding' | 'elq';
+const FOCUS: Record<AmcatFocus, readonly ('c' | 'a' | 'd')[]> = {
+  all: ['c', 'a', 'd'],
+  coding: ['d'],
+  elq: ['c', 'a'],
+};
+const GROUP_KEY: Record<string, 'c' | 'a' | 'd' | 'o'> = {
+  Comms: 'c',
+  Aptitude: 'a',
+  Domain: 'd',
+  Other: 'o',
+};
+
 /** An AMCAT module outside comms, aptitude and domain shows once this many students took it. */
 const MIN_OTHER = 10;
 
@@ -60,8 +74,9 @@ const batchKey = (row: CodingStudent) => `${row.program}|${row.year ?? ''}`;
 
 export default function AmcatTab({
   part = 'all',
+  focus = 'all',
   ...props
-}: TabProps & { part?: 'all' | 'amcat' | 'mock' }) {
+}: TabProps & { part?: 'all' | 'amcat' | 'mock'; focus?: AmcatFocus }) {
   const { students } = props;
   if (!students.length) {
     return (
@@ -76,8 +91,8 @@ export default function AmcatTab({
   return (
     <>
       <Schedule {...props} />
-      <SkillsByCycle {...props} />
-      <ModuleAverages {...props} />
+      <SkillsByCycle {...props} focus={focus} />
+      <ModuleAverages {...props} focus={focus} />
       {part === 'all' && <MockTests {...props} />}
       <StudentScores {...props} />
     </>
@@ -276,7 +291,8 @@ function cycleStats(students: CodingStudent[], cycle: Cycle, pass: number): Cycl
   };
 }
 
-function SkillsByCycle({ students, cycles, pass, scope }: TabProps) {
+function SkillsByCycle({ students, cycles, pass, scope, focus }: TabProps & { focus: AmcatFocus }) {
+  const shown = SKILLS.filter(({ key }) => FOCUS[focus].includes(key));
   const stats = useMemo(
     () => cycles.map((cycle) => cycleStats(students, cycle, pass)),
     [cycles, students, pass]
@@ -294,7 +310,7 @@ function SkillsByCycle({ students, cycles, pass, scope }: TabProps) {
     { header: 'Students', value: (row) => row.students },
     { header: 'Sat', value: (row) => row.sat },
     { header: 'Participation %', value: (row) => pct(row.sat, row.students) },
-    ...SKILLS.flatMap(({ key, label }) => [
+    ...shown.flatMap(({ key, label }) => [
       { header: `${label} given`, value: (row: CycleStats) => row.skills[key].given },
       { header: `${label} average`, value: (row: CycleStats) => row.skills[key].avg },
       { header: `${label} median`, value: (row: CycleStats) => row.skills[key].median },
@@ -347,7 +363,7 @@ function SkillsByCycle({ students, cycles, pass, scope }: TabProps) {
                 )}
               </p>
               <ul className="mt-3 space-y-2.5">
-                {SKILLS.map(({ key, label }) => {
+                {shown.map(({ key, label }) => {
                   const skill = stat.skills[key];
                   return (
                     <li key={key}>
@@ -407,7 +423,14 @@ function SkillsByCycle({ students, cycles, pass, scope }: TabProps) {
 
 // --- Module averages ------------------------------------------------------------------------
 
-function ModuleAverages({ data, students, cycles, pass, scope }: TabProps) {
+function ModuleAverages({
+  data,
+  students,
+  cycles,
+  pass,
+  scope,
+  focus,
+}: TabProps & { focus: AmcatFocus }) {
   const rows = useMemo(() => {
     const listed = new Set<string>([
       ...data.skills.comms,
@@ -418,12 +441,17 @@ function ModuleAverages({ data, students, cycles, pass, scope }: TabProps) {
     for (const row of students)
       for (const scores of Object.values(row.amcat))
         for (const name of Object.keys(scores.m)) if (!listed.has(name)) others.add(name);
-    const groups: [string, string[]][] = [
+    const all: [string, string[]][] = [
       ['Comms', data.skills.comms],
       ['Aptitude', data.skills.aptitude],
       ['Domain', data.skills.domain],
       ['Other', [...others].sort()],
     ];
+    // ELQ shows comms and aptitude; coding shows domain and the other modules.
+    const groups = all.filter(([group]) => {
+      const key = GROUP_KEY[group];
+      return focus === 'all' || (key === 'o' ? focus === 'coding' : FOCUS[focus].includes(key));
+    });
     return (
       groups
         .flatMap(([group, modules]) =>
@@ -452,7 +480,7 @@ function ModuleAverages({ data, students, cycles, pass, scope }: TabProps) {
           )
         )
     );
-  }, [data.skills, students, cycles]);
+  }, [data.skills, students, cycles, focus]);
   type Row = (typeof rows)[number];
   if (!rows.length || !cycles.length) return null;
   const last = cycles[cycles.length - 1];

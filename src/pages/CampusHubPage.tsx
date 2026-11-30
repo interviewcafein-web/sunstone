@@ -5,8 +5,11 @@
 //   Overview             the five fronts, pain points, comparison, attention and stars, and
 //                        the campus's LMS journey (or every campus as a card)
 //   Attendance, Exams    the LMS, one campus at a time
-//   PRIME                Coding Syllabus vs Delivery, ELQ Training (Aptitude, Communication),
-//                        Practice Tests & MCQs, Mock Tests, AMCAT
+//   PRIME                two programs, each with its own sections:
+//                          Coding Domain  Syllabus vs Delivery, Practice Tests & MCQs, Mock
+//                                         Tests, AMCAT (domain)
+//                          ELQ            Syllabus vs Delivery, Practice Tests & Assignments,
+//                                         Faculty, Students, AMCAT (comms and aptitude)
 //   Readiness            placement readiness and cohort movement; Test Results by student
 
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -26,7 +29,7 @@ import { CampusSection } from '@/pages/AssessmentsPage';
 import { CampusTiles } from '@/components/insights/CampusTiles';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
-import ElqTab from '@/components/coding-domain/ElqTab';
+import ElqTab, { type ElqPart } from '@/components/coding-domain/ElqTab';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
@@ -42,6 +45,8 @@ import { useElq } from '@/lib/elq';
 import {
   CAMPUS_GROUPS,
   CAMPUS_VIEWS,
+  PRIME_STREAMS,
+  type PrimeStream,
   type CampusGroupId,
   type CampusSearch,
   type CampusViewId,
@@ -356,11 +361,18 @@ export default function CampusHubPage() {
             </>
           ))}
 
-        {['syllabus', 'mock', 'amcat', 'cohort', 'readiness'].includes(view) && (
+        {['syllabus', 'mock', 'amcat', 'elq-amcat', 'cohort', 'readiness'].includes(view) && (
           <PrimeSection view={view} search={search} campusName={picked?.name} />
         )}
 
-        {view === 'elq' && <ElqSection search={search} campusName={picked?.name} />}
+        {view in ELQ_PARTS && (
+          <ElqSection
+            part={ELQ_PARTS[view]!}
+            search={search}
+            campusName={picked?.name}
+            setTrack={(elq) => set({ elq })}
+          />
+        )}
       </div>
     </div>
   );
@@ -424,38 +436,91 @@ function SubTabs({
   oneCampus: boolean;
   onView: (view: CampusViewId) => void;
 }) {
-  const group = CAMPUS_VIEWS.find((item) => item.id === view)?.group ?? 'overview';
-  const items = CAMPUS_VIEWS.filter((item) => item.group === group);
-  if (items.length < 2) return null;
-  return (
-    <nav
-      aria-label={`${CAMPUS_GROUPS.find((item) => item.id === group)?.label} sections`}
-      className="scrollbar-none -mt-1 flex overflow-x-auto"
-    >
-      <div className="bg-surface inline-flex gap-1 rounded-xl border border-slate-200 p-1 shadow-sm">
-        {items.map((item) => {
-          const on = item.id === view;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={on ? 'page' : undefined}
-              onClick={() => onView(item.id)}
-              title={item.oneCampus && !oneCampus ? 'Shown one campus at a time' : undefined}
-              className={cn(
-                'shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
-                on
-                  ? 'bg-brand-800 text-white shadow-sm'
-                  : 'hover:text-brand-700 text-slate-600 hover:bg-slate-100'
-              )}
-            >
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
-            </button>
-          );
-        })}
+  const current = CAMPUS_VIEWS.find((item) => item.id === view);
+  const group = current?.group ?? 'overview';
+  const stream = current?.stream;
+  // PRIME: each program remembers the section last open in it, for this visit.
+  const lastIn = useRef<Partial<Record<PrimeStream, CampusViewId>>>({});
+  if (stream) lastIn.current[stream] = view;
+  const items = CAMPUS_VIEWS.filter(
+    (item) => item.group === group && (!stream || item.stream === stream)
+  );
+  const segmented = (
+    label: string,
+    entries: {
+      id: string;
+      label: string;
+      short: string;
+      on: boolean;
+      title?: string;
+      go: () => void;
+    }[],
+    big = false
+  ) => (
+    <nav aria-label={label} className="scrollbar-none flex max-w-full overflow-x-auto">
+      <div
+        className={cn(
+          'bg-surface inline-flex gap-1 rounded-xl border border-slate-200 p-1 shadow-sm',
+          big && 'border-brand-200 dark:border-brand-800'
+        )}
+      >
+        {entries.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            aria-current={entry.on ? 'page' : undefined}
+            onClick={entry.go}
+            title={entry.title}
+            className={cn(
+              'shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
+              big && 'px-4 py-2',
+              entry.on
+                ? big
+                  ? 'bg-amber-400 text-slate-900 shadow-sm'
+                  : 'bg-brand-800 text-white shadow-sm'
+                : 'hover:text-brand-700 text-slate-600 hover:bg-slate-100'
+            )}
+          >
+            <span className="sm:hidden">{entry.short}</span>
+            <span className="hidden sm:inline">{entry.label}</span>
+          </button>
+        ))}
       </div>
     </nav>
+  );
+  const sections =
+    items.length > 1 &&
+    segmented(
+      `${CAMPUS_GROUPS.find((item) => item.id === group)?.label} sections`,
+      items.map((item) => ({
+        id: item.id,
+        label: item.label,
+        short: item.short,
+        on: item.id === view,
+        title: item.oneCampus && !oneCampus ? 'Shown one campus at a time' : undefined,
+        go: () => onView(item.id),
+      }))
+    );
+  if (!stream) return sections ? <div className="-mt-1">{sections}</div> : null;
+  return (
+    <div className="-mt-1 space-y-2.5">
+      {segmented(
+        'PRIME programs',
+        PRIME_STREAMS.map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          short: entry.short,
+          on: entry.id === stream,
+          title: entry.hint,
+          go: () =>
+            onView(
+              lastIn.current[entry.id] ?? CAMPUS_VIEWS.find((item) => item.stream === entry.id)!.id
+            ),
+        })),
+        true
+      )}
+      {sections}
+    </div>
   );
 }
 
@@ -500,10 +565,10 @@ function PrimeSection({
   const prime = usePrime(coding, setSearch, studentLink, campusName);
   const { props, query } = prime;
   const campusPart = search.campus &&
-    (view === 'syllabus' || view === 'mock' || view === 'amcat') && (
+    (view === 'syllabus' || view === 'mock' || view === 'amcat' || view === 'elq-amcat') && (
       <CampusSection
         campusId={search.campus}
-        view={view}
+        view={view === 'elq-amcat' ? 'amcat' : view}
         program={search.program}
         batch={search.batch}
       />
@@ -542,10 +607,10 @@ function PrimeSection({
           )}
         </>
       )}
-      {view === 'amcat' && (
+      {(view === 'amcat' || view === 'elq-amcat') && (
         <>
           <PrimeBar props={props} fetching={fetching} show={['students', 'amcat', 'employable']} />
-          <AmcatTab {...props} part="amcat" />
+          <AmcatTab {...props} part="amcat" focus={view === 'elq-amcat' ? 'elq' : 'coding'} />
           {campusPart && (
             <>
               <SubHeading>AMCAT Rounds at {campusName}</SubHeading>
@@ -570,15 +635,33 @@ function PrimeSection({
           <ReadinessTab {...props} />
         </>
       )}
-      {fetching && !['syllabus', 'amcat', 'cohort', 'readiness'].includes(view) && (
+      {fetching && !['syllabus', 'amcat', 'elq-amcat', 'cohort', 'readiness'].includes(view) && (
         <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
       )}
     </>
   );
 }
 
+/** The ELQ sections and what each shows of ElqTab. */
+const ELQ_PARTS: Partial<Record<CampusViewId, ElqPart>> = {
+  elq: 'syllabus',
+  'elq-tests': 'tests',
+  'elq-faculty': 'faculty',
+  'elq-students': 'students',
+};
+
 /** PRIME ELQ training (api/_elq.ts) under the page's campus, program and batch. */
-function ElqSection({ search, campusName }: { search: CampusSearch; campusName?: string }) {
+function ElqSection({
+  part,
+  search,
+  campusName,
+  setTrack,
+}: {
+  part: ElqPart;
+  search: CampusSearch;
+  campusName?: string;
+  setTrack: (track: CampusSearch['elq']) => void;
+}) {
   const query = useElq(search.campus);
   if (query.isPending) return <PageLoader label="Loading ELQ training" variant="cards" />;
   if (query.error) return <p className="text-sm text-red-600">{query.error.message}</p>;
@@ -592,6 +675,9 @@ function ElqSection({ search, campusName }: { search: CampusSearch; campusName?:
     <>
       <ElqTab
         data={query.data}
+        part={part}
+        track={search.elq}
+        setTrack={setTrack}
         campus={search.campus}
         program={search.program}
         batch={search.batch}

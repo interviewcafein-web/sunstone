@@ -11,6 +11,10 @@ export type CampusViewId =
   | 'exam'
   | 'syllabus'
   | 'elq'
+  | 'elq-tests'
+  | 'elq-faculty'
+  | 'elq-students'
+  | 'elq-amcat'
   | 'practice'
   | 'mock'
   | 'amcat'
@@ -28,7 +32,26 @@ export interface CampusView {
   group: CampusGroupId;
   /** Shown campus by campus only (the LMS sends it for one campus at a time). */
   oneCampus?: boolean;
+  /** PRIME only: which program the section belongs to. */
+  stream?: PrimeStream;
 }
+
+/** PRIME's two programs: Coding Domain, and ELQ (employability: Aptitude and Communication). */
+export type PrimeStream = 'coding' | 'elq';
+export const PRIME_STREAMS: { id: PrimeStream; label: string; short: string; hint: string }[] = [
+  {
+    id: 'coding',
+    label: 'Coding Domain',
+    short: 'Coding',
+    hint: 'Coding syllabus and delivery, practice, mock tests, AMCAT domain',
+  },
+  {
+    id: 'elq',
+    label: 'ELQ · Aptitude + Communication',
+    short: 'ELQ',
+    hint: 'Employability: aptitude and communication training, tests, faculty, AMCAT comms and aptitude',
+  },
+];
 
 /** The page's main tabs; each opens its first section. */
 export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[] = [
@@ -36,7 +59,7 @@ export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[]
   {
     id: 'prime',
     label: 'PRIME',
-    hint: 'Coding delivery, ELQ training, practice, mock tests, AMCAT',
+    hint: 'Coding Domain and ELQ (Aptitude + Communication)',
   },
   { id: 'academics', label: 'Academics', hint: 'Attendance, university exams, student tests' },
   { id: 'placements', label: 'Readiness', hint: 'Placement readiness and cohort movement' },
@@ -44,19 +67,35 @@ export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[]
 
 export const CAMPUS_VIEWS: CampusView[] = [
   { id: 'overview', label: 'Overview', short: 'Overview', group: 'overview' },
-  // PRIME first: it is what Sunstone delivers.
-  { id: 'syllabus', label: 'Coding Syllabus vs Delivery', short: 'Coding', group: 'prime' },
-  // PRIME's other track beside Coding Domain: employability (Aptitude, Communication).
-  { id: 'elq', label: 'ELQ Training', short: 'ELQ', group: 'prime' },
+  // PRIME first: it is what Sunstone delivers. Two programs, each with its own sections.
+  {
+    id: 'syllabus',
+    label: 'Syllabus vs Delivery',
+    short: 'Syllabus',
+    group: 'prime',
+    stream: 'coding',
+  },
   {
     id: 'practice',
     label: 'Practice Tests & MCQs',
     short: 'Practice',
     group: 'prime',
+    stream: 'coding',
     oneCampus: true,
   },
-  { id: 'mock', label: 'Mock Tests', short: 'Mock Tests', group: 'prime' },
-  { id: 'amcat', label: 'AMCAT', short: 'AMCAT', group: 'prime' },
+  { id: 'mock', label: 'Mock Tests', short: 'Mock Tests', group: 'prime', stream: 'coding' },
+  { id: 'amcat', label: 'AMCAT', short: 'AMCAT', group: 'prime', stream: 'coding' },
+  { id: 'elq', label: 'Syllabus vs Delivery', short: 'Syllabus', group: 'prime', stream: 'elq' },
+  {
+    id: 'elq-tests',
+    label: 'Practice Tests & Assignments',
+    short: 'Tests',
+    group: 'prime',
+    stream: 'elq',
+  },
+  { id: 'elq-faculty', label: 'Faculty', short: 'Faculty', group: 'prime', stream: 'elq' },
+  { id: 'elq-students', label: 'Students', short: 'Students', group: 'prime', stream: 'elq' },
+  { id: 'elq-amcat', label: 'AMCAT', short: 'AMCAT', group: 'prime', stream: 'elq' },
   {
     id: 'attendance',
     label: 'Attendance',
@@ -89,6 +128,8 @@ export interface CampusSearch extends Omit<CodingSearch, 'tab'> {
   year?: number;
   term?: 1 | 2;
   q?: string;
+  /** PRIME ELQ: one track ('apt' Aptitude, 'comm' Communication); both when absent. */
+  elq?: 'apt' | 'comm';
 }
 
 /** The LMS campus detail's batch filter: "BCA:2025", "BCA:" or "2025". */
