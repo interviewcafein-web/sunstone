@@ -10,6 +10,7 @@ export type CampusViewId =
   | 'attendance'
   | 'exam'
   | 'syllabus'
+  | 'elq'
   | 'practice'
   | 'mock'
   | 'amcat'
@@ -32,7 +33,11 @@ export interface CampusView {
 /** The page's main tabs; each opens its first section. */
 export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[] = [
   { id: 'overview', label: 'Overview', hint: 'The 360° view and pain points' },
-  { id: 'prime', label: 'PRIME', hint: 'Delivery, practice, mock tests, AMCAT' },
+  {
+    id: 'prime',
+    label: 'PRIME',
+    hint: 'Coding delivery, ELQ training, practice, mock tests, AMCAT',
+  },
   { id: 'academics', label: 'Academics', hint: 'Attendance, university exams, student tests' },
   { id: 'placements', label: 'Readiness', hint: 'Placement readiness and cohort movement' },
 ];
@@ -40,7 +45,9 @@ export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[]
 export const CAMPUS_VIEWS: CampusView[] = [
   { id: 'overview', label: 'Overview', short: 'Overview', group: 'overview' },
   // PRIME first: it is what Sunstone delivers.
-  { id: 'syllabus', label: 'Syllabus vs Delivery', short: 'Syllabus', group: 'prime' },
+  { id: 'syllabus', label: 'Coding Syllabus vs Delivery', short: 'Coding', group: 'prime' },
+  // PRIME's other track beside Coding Domain: employability (Aptitude, Communication).
+  { id: 'elq', label: 'ELQ Training', short: 'ELQ', group: 'prime' },
   {
     id: 'practice',
     label: 'Practice Tests & MCQs',

@@ -33,3 +33,15 @@ export const PRIME_SUBJECTS =
           ('elq test', 'business development career track', 'management trainee program'))`
     : `lower(trim(c.course_name)) in
         ('prime domain coding', 'competitive coding (sunstone prime tech domain)')`;
+
+/**
+ * PRIME ELQ (employability) subjects of the tech school: PRIME aptitude and communication
+ * ("Prime Aptitude", "PRIME COMMUNICATION", "Prime_Aptitude-V", "B.Tech 24_Prime
+ * Communication_SRMU"…). Only subjects named PRIME: plain "Aptitude" / "Communication" are the
+ * universities' own. Synced apart from the coding subjects, into the elq_* tables.
+ */
+export const ELQ_SUBJECTS = `(lower(c.course_name) like '%prime%'
+    and (lower(c.course_name) like '%apti%' or lower(c.course_name) like '%communic%'))`;
+
+/** An ELQ subject's track, from its name: aptitude or communication. */
+export const elqTrack = (name: string): 'apt' | 'comm' => (/apti/i.test(name) ? 'apt' : 'comm');

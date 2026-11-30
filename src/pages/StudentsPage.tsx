@@ -19,6 +19,7 @@ import { fetchReportPlacements } from '@/lib/placementsApi';
 import type { Issue, IssuesResponse } from '@/lib/issues';
 import { buildInsights, type StudentInsight } from '@/lib/insights';
 import { useSession } from '@/lib/session';
+import { reportElq, type ElqResponse, type ReportElq } from '@/lib/elq';
 import type { Student } from '@/lib/students/types';
 import { ZONE_BASIS, zoneOf, type ZoneResult } from '@/lib/students/zones';
 import type { CampusReportRow, ReportValue } from '@/reports';
@@ -272,7 +273,7 @@ export default function StudentsPage() {
             ? `${search.course}:`
             : search.batch || undefined;
       const campusNames = [...new Set(rows.map((row) => row.student.campus))];
-      const [{ flaggedTests, delivery }, issues, placements] = await Promise.all([
+      const [{ flaggedTests, delivery }, issues, placements, elq] = await Promise.all([
         fetchReportExtras(campusNames, cohort).catch(() => ({ flaggedTests: [], delivery: [] })),
         // Campus issues still open, for the same campuses.
         fetch('/api/issues?status=active')
@@ -283,6 +284,11 @@ export default function StudentsPage() {
           .catch(() => [] as Issue[]),
         // Placements for the same campuses (all of them, or the one chosen).
         fetchReportPlacements(search.campus).catch(() => []),
+        // PRIME ELQ training (Aptitude, Communication) for the same campuses and batch.
+        fetch('/api/prime?part=elq')
+          .then((response) => (response.ok ? (response.json() as Promise<ElqResponse>) : null))
+          .then((data) => reportElq(data, campusNames, search.course, search.batch))
+          .catch(() => [] as ReportElq[]),
       ]);
       await downloadCampusReport({
         origin: window.location.origin,
@@ -295,6 +301,7 @@ export default function StudentsPage() {
         allCampuses: !search.campus,
         flaggedTests,
         delivery,
+        elq,
         issues,
         placements,
       });

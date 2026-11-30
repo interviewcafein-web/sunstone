@@ -4,16 +4,24 @@
 // sittings with section scores. Replaces the previous copy in one transaction.
 //
 //   REDASH_KEY=... npm run db:sync-assessments   (DATABASE_URL from .env.local)
+//   ELQ=1 REDASH_KEY=... npm run db:sync-assessments
+//     Vertex: the PRIME ELQ subjects (Aptitude, Communication) into the elq_* tables instead,
+//     apart from the coding copy so coding numbers never take in ELQ tests; no AMCAT.
 
 import { neon } from '@neondatabase/serverless';
 
 import { batchInserts } from './_insert';
 import { titleText } from './_names';
 import { redash } from './_redash';
-import { PRIME_SUBJECTS } from './_school';
+import { ELQ_SUBJECTS, PRIME_SUBJECTS, SCHOOL, elqTrack } from './_school';
 
 /** The PRIME subjects of the school (scripts/_school.ts), by their hand-typed LMS names. */
-const PRIME_DOMAIN = PRIME_SUBJECTS;
+const ELQ = process.env.ELQ === '1';
+if (ELQ && SCHOOL !== 'SST')
+  throw new Error('ELQ=1 is for Vertex (tech); Converge syncs ELQ with its domains.');
+const PRIME_DOMAIN = ELQ ? ELQ_SUBJECTS : PRIME_SUBJECTS;
+/** The table to write: lms_* for the coding copy, elq_* for ELQ. */
+const T = (table: string) => (ELQ ? table.replace(/^lms_/, 'elq_') : table);
 
 /** What kind of test this is, from its name. */
 function category(name: string): string {
@@ -138,25 +146,29 @@ const lectures = await redash<{
   select id, course_id, academic_module_id module_id, trim(title) title, position_to_render position
   from academic_lectures where status = '1' and course_id in (${courseIds})`);
 
-console.log('Reading AMCAT results…');
-const sittings = await redash<{
-  id: number;
-  user_id: number;
-  test_name: string;
-  taken_at: string | null;
-  status: string | null;
-}>(`
+if (!ELQ) console.log('Reading AMCAT results…');
+const sittings = ELQ
+  ? []
+  : await redash<{
+      id: number;
+      user_id: number;
+      test_name: string;
+      taken_at: string | null;
+      status: string | null;
+    }>(`
   select asr.id, asr.user_id, coalesce(aat.display_name, aat.project_name) test_name,
          coalesce(asr.participant_start_date, asr.scheduled_date) taken_at, asr.participant_status status
   from amcat_assessment_results asr
   join amcat_assessment_types aat on aat.id = asr.assessment_type_id
   where asr.status = '1' and asr.user_id in (${idList})`);
-const sectionScores = await redash<{
-  assessment_id: number;
-  name: string;
-  score: string | null;
-  total: string | null;
-}>(`
+const sectionScores = ELQ
+  ? []
+  : await redash<{
+      assessment_id: number;
+      name: string;
+      score: string | null;
+      total: string | null;
+    }>(`
   select ass.assessment_id, trim(ass.name) name, ass.score_obtained score, ass.total_score total
   from amcat_assessment_subjects ass
   join amcat_assessment_results asr on asr.id = ass.assessment_id
@@ -209,28 +221,29 @@ const counts = {
 
 console.log(counts);
 await sql.transaction([
-  sql`delete from lms_courses`,
-  sql`delete from lms_modules`,
-  sql`delete from lms_tests`,
-  sql`delete from lms_test_releases`,
-  sql`delete from lms_section_students`,
-  sql`delete from lms_lectures`,
-  sql`delete from lms_test_placements`,
-  sql`delete from lms_course_sections`,
-  sql`delete from lms_test_results`,
-  sql`delete from amcat_sittings`,
+  sql.query(`delete from ${T('lms_courses')}`),
+  sql.query(`delete from ${T('lms_modules')}`),
+  sql.query(`delete from ${T('lms_tests')}`),
+  sql.query(`delete from ${T('lms_test_releases')}`),
+  sql.query(`delete from ${T('lms_section_students')}`),
+  sql.query(`delete from ${T('lms_lectures')}`),
+  sql.query(`delete from ${T('lms_test_placements')}`),
+  sql.query(`delete from ${T('lms_course_sections')}`),
+  sql.query(`delete from ${T('lms_test_results')}`),
+  ...(ELQ ? [] : [sql`delete from amcat_sittings`]),
   ...inserts(
-    'lms_courses',
+    T('lms_courses'),
     courses.map((course) => ({
       id: course.id,
       name: titleText(course.name),
       modules: Number(course.modules),
       lectures: Number(course.lectures),
       credits: number(course.credits),
+      ...(ELQ ? { track: elqTrack(course.name) } : {}),
     }))
   ),
   ...inserts(
-    'lms_modules',
+    T('lms_modules'),
     modules.map((module) => ({
       id: module.id,
       course_id: module.course_id,
@@ -239,7 +252,7 @@ await sql.transaction([
     }))
   ),
   ...inserts(
-    'lms_tests',
+    T('lms_tests'),
     [...tests.values()].map((test) => ({
       id: test.aid,
       name: titleText(test.name ?? '') || 'Untitled',
@@ -249,7 +262,7 @@ await sql.transaction([
     }))
   ),
   ...inserts(
-    'lms_test_releases',
+    T('lms_test_releases'),
     releases.map((release) => ({
       test_id: release.aid,
       section_id: release.section_id,
@@ -261,7 +274,7 @@ await sql.transaction([
     }))
   ),
   ...inserts(
-    'lms_lectures',
+    T('lms_lectures'),
     lectures.map((lecture) => ({
       id: lecture.id,
       course_id: lecture.course_id,
@@ -271,7 +284,7 @@ await sql.transaction([
     }))
   ),
   ...inserts(
-    'lms_test_placements',
+    T('lms_test_placements'),
     [...new Map(placements.map((p) => [`${p.aid}:${p.course_id}`, p])).values()].map((p) => ({
       test_id: p.aid,
       course_id: p.course_id,
@@ -280,15 +293,15 @@ await sql.transaction([
     }))
   ),
   ...inserts(
-    'lms_course_sections',
+    T('lms_course_sections'),
     courseSections.map((row) => ({ course_id: row.course_id, section_id: row.section_id }))
   ),
   ...inserts(
-    'lms_section_students',
+    T('lms_section_students'),
     members.map((member) => ({ section_id: member.section_id, lms_user_id: member.student_id }))
   ),
   ...inserts(
-    'lms_test_results',
+    T('lms_test_results'),
     results.map((result) => ({
       test_id: result.aid,
       lms_user_id: result.student_id,
@@ -311,7 +324,7 @@ await sql.transaction([
       sections: JSON.stringify(scoresBySitting.get(sitting.id) ?? []),
     }))
   ),
-  sql`insert into sync_state (name, ran_at, detail) values ('assessments', now(), ${JSON.stringify(counts)})
+  sql`insert into sync_state (name, ran_at, detail) values (${ELQ ? 'elq' : 'assessments'}, now(), ${JSON.stringify(counts)})
       on conflict (name) do update set ran_at = excluded.ran_at, detail = excluded.detail`,
 ]);
 

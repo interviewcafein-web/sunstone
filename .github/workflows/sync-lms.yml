@@ -57,6 +57,13 @@ jobs:
       - name: PRIME domain assessments and AMCAT
         if: steps.secrets.outputs.ready == 'true'
         run: npx tsx scripts/sync-assessments.ts
+      - name: PRIME ELQ (Aptitude and Communication) subjects, tests and results
+        if: steps.secrets.outputs.ready == 'true'
+        # Its own tables (elq_*): a failure here must not stop the coding numbers.
+        continue-on-error: true
+        env:
+          ELQ: '1'
+        run: npx tsx scripts/sync-assessments.ts
       - name: Class attendance
         if: steps.secrets.outputs.ready == 'true'
         run: npx tsx scripts/sync-attendance.ts

@@ -5,7 +5,8 @@
 //   Overview             the five fronts, pain points, comparison, attention and stars, and
 //                        the campus's LMS journey (or every campus as a card)
 //   Attendance, Exams    the LMS, one campus at a time
-//   PRIME                Syllabus vs Delivery, Practice Tests & MCQs, Mock Tests, AMCAT
+//   PRIME                Coding Syllabus vs Delivery, ELQ Training (Aptitude, Communication),
+//                        Practice Tests & MCQs, Mock Tests, AMCAT
 //   Readiness            placement readiness and cohort movement; Test Results by student
 
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -25,6 +26,7 @@ import { CampusSection } from '@/pages/AssessmentsPage';
 import { CampusTiles } from '@/components/insights/CampusTiles';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
+import ElqTab from '@/components/coding-domain/ElqTab';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
@@ -36,6 +38,7 @@ import {
   useInsightScope,
 } from '@/components/insights/InsightsOverview';
 import { useCampusOverview } from '@/lib/assessments';
+import { useElq } from '@/lib/elq';
 import {
   CAMPUS_GROUPS,
   CAMPUS_VIEWS,
@@ -356,6 +359,8 @@ export default function CampusHubPage() {
         {['syllabus', 'mock', 'amcat', 'cohort', 'readiness'].includes(view) && (
           <PrimeSection view={view} search={search} campusName={picked?.name} />
         )}
+
+        {view === 'elq' && <ElqSection search={search} campusName={picked?.name} />}
       </div>
     </div>
   );
@@ -566,6 +571,34 @@ function PrimeSection({
         </>
       )}
       {fetching && !['syllabus', 'amcat', 'cohort', 'readiness'].includes(view) && (
+        <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
+      )}
+    </>
+  );
+}
+
+/** PRIME ELQ training (api/_elq.ts) under the page's campus, program and batch. */
+function ElqSection({ search, campusName }: { search: CampusSearch; campusName?: string }) {
+  const query = useElq(search.campus);
+  if (query.isPending) return <PageLoader label="Loading ELQ training" variant="cards" />;
+  if (query.error) return <p className="text-sm text-red-600">{query.error.message}</p>;
+  const scope = [
+    campusName ?? 'All Campuses',
+    search.program ? cohortLabel(search.program, search.batch ?? null) : search.batch,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <>
+      <ElqTab
+        data={query.data}
+        campus={search.campus}
+        program={search.program}
+        batch={search.batch}
+        scope={scope}
+        studentLink={studentLink}
+      />
+      {query.isFetching && (
         <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
       )}
     </>

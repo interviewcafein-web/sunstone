@@ -8,6 +8,8 @@ import type { PlatformId } from '@/lib/coding-profiles/types';
 import { BAND_COLORS, bandOf, dimensionById, type StudentInsight } from '@/lib/insights';
 import { ZONE_BASIS, ZONES, zoneById, type ZoneResult } from '@/lib/students/zones';
 import { DeliveryComparisonPage, DeliveryPage } from '@/reports/Delivery';
+import type { ReportElq } from '@/lib/elq';
+import { ElqPage } from '@/reports/Elq';
 import { OpenIssuesPage } from '@/reports/Issues';
 import type { Issue } from '@/lib/issues';
 import type { PlacementsResponse } from '@/lib/placements';
@@ -64,6 +66,8 @@ export interface CampusReportData {
   flaggedTests?: ReportFlaggedTest[];
   /** PRIME coding delivery and instructors, per campus of the report. */
   delivery?: ReportCampusDelivery[];
+  /** PRIME ELQ training (Aptitude, Communication), per campus of the report. */
+  elq?: ReportElq[];
   /** Campus issues still open, for the report's campuses. */
   issues?: Issue[];
   /** Placements (full-time jobs, internships) for the report's campuses. */
@@ -144,7 +148,7 @@ export function CampusReport({ data }: { data: CampusReportData }) {
     <Document
       title={`Sunstone PRIME Vertex – Progress Report – ${label}`}
       author="Sunstone PRIME"
-      subject="Coding practice, attendance, PRIME Mock Tests, AMCAT and internal exams"
+      subject="Coding practice, attendance, PRIME coding and ELQ, Mock Tests, AMCAT and internal exams"
     >
       {children}
     </Document>
@@ -153,13 +157,17 @@ export function CampusReport({ data }: { data: CampusReportData }) {
   const flagged = data.flaggedTests ?? [];
   const delivery = data.delivery ?? [];
   const deliveryOf = (campus: string) => delivery.find((entry) => entry.campus === campus);
+  const elq = data.elq ?? [];
+  const elqOf = (campus: string) => elq.find((entry) => entry.campus === campus);
   if (!data.allCampuses) {
     const entry = deliveryOf(data.title) ?? delivery[0];
+    const elqEntry = elqOf(data.title) ?? elq[0];
     return document(
       <>
         <CampusPages data={data} kind="Campus Progress Report" withHeader />
         <UnusualScoresPage tests={flagged} label={label} showCampus={false} />
         {entry && <DeliveryPage entry={entry} label={label} />}
+        {elqEntry && <ElqPage entry={elqEntry} label={label} />}
         <OpenIssuesPage issues={data.issues ?? []} label={label} showCampus={false} />
         <PlacementsPages reports={data.placements ?? []} label={label} allCampuses={false} />
       </>
@@ -184,6 +192,7 @@ export function CampusReport({ data }: { data: CampusReportData }) {
       <PlacementsPages reports={data.placements ?? []} label={label} allCampuses />
       {campuses.map((campus) => {
         const entry = deliveryOf(campus);
+        const elqEntry = elqOf(campus);
         return (
           <Fragment key={campus}>
             <CampusPages
@@ -195,6 +204,7 @@ export function CampusReport({ data }: { data: CampusReportData }) {
               kind="Campus Progress Report"
             />
             {entry && <DeliveryPage entry={entry} label={[campus, ...data.filters].join(' · ')} />}
+            {elqEntry && <ElqPage entry={elqEntry} label={[campus, ...data.filters].join(' · ')} />}
           </Fragment>
         );
       })}
