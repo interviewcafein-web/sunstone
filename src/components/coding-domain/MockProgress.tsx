@@ -218,7 +218,7 @@ function HeatCell({ value, sub }: { value: number | null; sub?: ReactNode }) {
 }
 
 /** Scores along the mocks as a small line (0–100). */
-function Spark({ values }: { values: (number | null)[] }) {
+export function Spark({ values }: { values: (number | null)[] }) {
   const points = values
     .map((value, index) => (value == null ? null : { index, value }))
     .filter((point): point is { index: number; value: number } => point !== null);
@@ -250,7 +250,7 @@ function Spark({ values }: { values: (number | null)[] }) {
   );
 }
 
-function Change({ value, title }: { value: number | null; title?: string }) {
+export function Change({ value, title }: { value: number | null; title?: string }) {
   if (value == null) return <span className="text-slate-300">—</span>;
   const shown = round1(value);
   return (

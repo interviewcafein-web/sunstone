@@ -12,8 +12,8 @@
 //                                Vertex: this term's classes per campus × program × batch × subject
 //                                (university, PRIME Coding, ELQ) with faculty, and weekly attendance
 //   GET /api/prime?part=mocks[&campus=ID]
-//                                Vertex: each student's LMS AMCAT Mock Test n scores (slim, for the
-//                                app's Mock Test comparison), from the coding snapshot
+//                                Vertex: each student's LMS AMCAT Mock Test n scores and actual
+//                                AMCAT skills by cycle (slim, for the app), from the coding snapshot
 //   GET /api/prime?part=programs[&campus=ID]
 //                                Vertex: every campus × program × batch: PRIME coding, ELQ and
 //                                university subjects side by side, and placements
@@ -163,8 +163,8 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
     try {
       const { students, syncedAt } = await codingRowsSnapshot(context);
       const rows = narrowStudents(students, viewer, campusId)
-        .filter((row) => Object.keys(row.mocks).length > 0)
-        .map(({ slug, name, campusId: id, campus, program, year, mocks }) => ({
+        .filter((row) => Object.keys(row.mocks).length > 0 || Object.keys(row.amcat).length > 0)
+        .map(({ slug, name, campusId: id, campus, program, year, mocks, amcat }) => ({
           slug,
           name,
           campusId: id,
@@ -172,14 +172,21 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
           program,
           year,
           mocks,
+          // The actual AMCAT by cycle: comms, aptitude and domain only (not every module).
+          amcat: Object.fromEntries(
+            Object.entries(amcat).map(([cycle, scores]) => [
+              cycle,
+              { c: scores.c, a: scores.a, d: scores.d },
+            ])
+          ),
         }));
-      return json(200, { students: rows, syncedAt });
+      return json(200, { students: rows, cycles: CYCLES, syncedAt });
     } catch (error) {
       console.error('[prime mocks]', error);
       return json(503, { error: 'The mock tests could not be loaded. Try again shortly.' });
     }
   }
-    // Vertex: the PRIME Coding Domain page (api/_coding.ts).
+  // Vertex: the PRIME Coding Domain page (api/_coding.ts).
   if (currentApp() === 'vertex') {
     try {
       const [{ students, syncedAt }, delivery, codes] = await Promise.all([

@@ -38,6 +38,7 @@ import AttendanceAllView from '@/components/attendance/AttendanceAllView';
 import { CategoryIssues } from '@/components/insights/CategoryIssues';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import { MockOverview, MockProgress } from '@/components/coding-domain/MockProgress';
+import { AmcatOverview } from '@/components/coding-domain/AmcatOverview';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
 import { CampusLogo } from '@/components/common/CampusLogo';
@@ -339,6 +340,13 @@ export default function CampusHubPage() {
               afterPains={
                 search.campus ? (
                   <>
+                    <AmcatOverview
+                      campus={search.campus}
+                      program={search.program}
+                      batch={search.batch}
+                      onCampus={(id) => set({ campus: id })}
+                      onOpen={() => set({ view: 'amcat', test: undefined })}
+                    />
                     <MockOverview
                       campus={search.campus}
                       program={search.program}
@@ -366,6 +374,12 @@ export default function CampusHubPage() {
                       onPick={(name) =>
                         set({ campus: campuses.find((campus) => campus.name === name)?.id })
                       }
+                    />
+                    <AmcatOverview
+                      program={search.program}
+                      batch={search.batch}
+                      onCampus={(id) => set({ campus: id })}
+                      onOpen={() => set({ view: 'amcat', test: undefined })}
                     />
                     <MockOverview
                       program={search.program}
