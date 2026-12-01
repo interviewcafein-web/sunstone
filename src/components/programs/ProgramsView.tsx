@@ -439,7 +439,7 @@ function ProgramTable({
                 className="border-l border-slate-100 px-2 py-1 text-center font-bold"
                 style={{ color: KIND_COLOR.coding }}
               >
-                PRIME Coding Domain
+                PRIME Coding
               </th>
               <th
                 colSpan={3}

@@ -250,8 +250,7 @@ export default function ElqTab({
         >
           {id === 'all' ? (
             <>
-              <span className="sm:hidden">Both</span>
-              <span className="hidden sm:inline">Aptitude + Communication</span>
+              <span>All</span>
             </>
           ) : (
             ELQ_LABEL[id]

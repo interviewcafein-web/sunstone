@@ -42,13 +42,13 @@ export type PrimeStream = 'coding' | 'elq';
 export const PRIME_STREAMS: { id: PrimeStream; label: string; short: string; hint: string }[] = [
   {
     id: 'coding',
-    label: 'Coding Domain',
+    label: 'Coding',
     short: 'Coding',
     hint: 'Coding syllabus and delivery, practice, mock tests, AMCAT domain',
   },
   {
     id: 'elq',
-    label: 'ELQ · Aptitude + Communication',
+    label: 'ELQ',
     short: 'ELQ',
     hint: 'Employability: aptitude and communication training, tests, faculty, AMCAT comms and aptitude',
   },
@@ -65,7 +65,7 @@ export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[]
   {
     id: 'prime',
     label: 'PRIME',
-    hint: 'Coding Domain and ELQ (Aptitude + Communication)',
+    hint: 'Coding and ELQ',
   },
   { id: 'academics', label: 'Academics', hint: 'Attendance, university exams, student tests' },
   { id: 'placements', label: 'Readiness', hint: 'Placement readiness and cohort movement' },
