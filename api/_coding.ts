@@ -10,6 +10,7 @@
 import { type Viewer } from './_auth';
 import { PROGRAM_RANK, db, together } from './_db';
 import { scorePct } from './assessments';
+import { JOINING } from '../src/lib/placements';
 import { snapshot, type WaitUntil } from './_snapshot';
 
 /** AMCAT cycles: sittings are grouped by the window they were taken in. */
@@ -57,7 +58,18 @@ export interface CodingStudent {
   track: string | null;
   /** Best offer: 'full-time', 'internship', or null. */
   placed: 'full-time' | 'internship' | null;
-  offers: { company: string | null; role: string | null; fullTime: boolean }[];
+  offers: {
+    company: string | null;
+    role: string | null;
+    fullTime: boolean;
+    /** Total CTC (LPA), or the monthly stipend for an internship. */
+    lpa: number | null;
+    stipend: number | null;
+    /** Selected on (YYYY-MM-DD), joining status as the LMS says it, and the CRC. */
+    selected: string | null;
+    joining: string | null;
+    crc: string | null;
+  }[];
   pipeline: { eligible: number; applied: number; shortlisted: number; interviews: number };
   amcat: Record<string, CycleScores>;
   /** LMS "AMCAT Mock Test n": score % when submitted, null when released but not taken. */
@@ -66,6 +78,8 @@ export interface CodingStudent {
   solved: number | null;
   /** PRIME coding attendance, %. */
   attendance: number | null;
+  /** Internal (university) exams: average % of the exams with real marks. */
+  exams: number | null;
 }
 
 const num = (value: unknown) => (value == null || value === '' ? null : Number(value));
@@ -77,7 +91,7 @@ const cycleOf = (date: string) =>
   CYCLES.find((cycle) => date >= cycle.from && date < cycle.to)?.key ?? null;
 
 export async function codingRows(): Promise<{ students: CodingStudent[]; syncedAt: string }> {
-  const [students, offers, pipeline, sittings, mocks, solved, attendance] = await together([
+  const [students, offers, pipeline, sittings, mocks, solved, attendance, exams] = await together([
     db()`
       select s.lms_user_id, s.username, s.name, s.campus_id, s.campus, s.program, s.admission_year,
         (select coalesce(array_agg(c.cohort order by c.cohort_id), '{}') from student_cohorts c
@@ -85,8 +99,9 @@ export async function codingRows(): Promise<{ students: CodingStudent[]; syncedA
         (select t.track from student_tracks t where t.lms_user_id = s.lms_user_id) as track
       from students s where s.on_platform`,
     db()`
-      select lms_user_id, company, designation, full_time from placements
-      where not withdrawn order by selected_on desc`,
+      select lms_user_id, company, designation, full_time, total_lpa, stipend,
+             selected_on::text as selected, joining_status, crc
+      from placements where not withdrawn order by selected_on desc`,
     db()`select * from placement_pipeline`,
     db()`
       select lms_user_id, taken_at::date::text as day, sections from amcat_sittings
@@ -120,6 +135,17 @@ export async function codingRows(): Promise<{ students: CodingStudent[]; syncedA
       where (subject ~* '(^|[^a-z])pri[mne]{2}([^a-z]|$)' and subject ~* 'domain|coding|tech'
              and subject !~* 'apti|comm') or subject ~* 'competitive coding'
       group by lms_user_id`),
+    // Internal exams with real marks (not letter grades, not all-zero placeholder exams), as
+    // api/_uniexams.ts.
+    db().query(`
+      with scored as (select exam_id from exm_marks group by exam_id having max(marks) > 0)
+      select m.lms_user_id, round(avg(least(m.marks / e.max_marks * 100, 100)))::int as pct
+      from exm_marks m join exm_exams e on e.id = m.exam_id
+      where m.marks is not null and e.max_marks > 0 and e.id in (select exam_id from scored)
+        and coalesce(e.grades_type, 'numeric_grades') <> 'text_based_grades'
+        and coalesce(e.kind, 'other') not in ('mock_pi', 'mock_gd')
+        and (m.grade_text is null or m.grade_text ~ '^[[:space:]]*[0-9.]+[[:space:]]*$' or m.marks > 0)
+      group by m.lms_user_id`),
   ]);
 
   const byUser = <T>(rows: Record<string, unknown>[], make: (row: Record<string, any>) => T) => {
@@ -134,10 +160,16 @@ export async function codingRows(): Promise<{ students: CodingStudent[]; syncedA
     company: row.company as string | null,
     role: row.designation as string | null,
     fullTime: Boolean(row.full_time),
+    lpa: num(row.total_lpa),
+    stipend: num(row.stipend),
+    selected: (row.selected as string | null) ?? null,
+    joining: row.joining_status == null ? null : (JOINING[Number(row.joining_status)] ?? null),
+    crc: (row.crc as string | null) ?? null,
   }));
   const pipelineBy = new Map(pipeline.map((row) => [Number(row.lms_user_id), row]));
   const solvedBy = new Map(solved.map((row) => [Number(row.lms_user_id), num(row.solved)]));
   const attendanceBy = new Map(attendance.map((row) => [Number(row.lms_user_id), num(row.pct)]));
+  const examsBy = new Map(exams.map((row) => [Number(row.lms_user_id), num(row.pct)]));
   const mocksBy = new Map<number, Record<string, number | null>>();
   for (const row of mocks) {
     const id = Number(row.lms_user_id);
@@ -203,6 +235,7 @@ export async function codingRows(): Promise<{ students: CodingStudent[]; syncedA
         mocks: mocksBy.get(id) ?? {},
         solved: solvedBy.get(id) ?? null,
         attendance: attendanceBy.get(id) ?? null,
+        exams: examsBy.get(id) ?? null,
       };
     }),
     syncedAt: new Date().toISOString(),

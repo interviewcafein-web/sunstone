@@ -1,5 +1,6 @@
 // Placement Readiness: the LMS placement funnel (eligible, applied, shortlisted, interviewed,
-// offered), funnel by batch, AMCAT domain-wise readiness, and every student's pipeline.
+// offered), what it tells us (ReadinessExtras), funnel by batch, the ready students with no offer
+// yet, every offer, AMCAT domain-wise readiness, and every student's pipeline.
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { BriefcaseBusiness, Filter, Layers, Search, Target, Users } from 'lucide-react';
@@ -18,6 +19,7 @@ import type { ExportColumn } from '@/lib/exportTable';
 import { cn } from '@/lib/utils';
 
 import { CampusRows, MiniTable, StudentGroups, compareBatch, groupBy } from './grouped';
+import { EveryOffer, FunnelInsights, ReadyNoOffer } from './ReadinessExtras';
 import type { TabProps } from './types';
 
 const panel = 'shadow-card bg-surface rounded-2xl border border-slate-200';
@@ -83,7 +85,10 @@ export default function ReadinessTab(props: TabProps) {
         cycleLabel={cycle?.label}
         pass={pass}
       />
+      <FunnelInsights students={finalYear} onCampus={(campus) => props.setSearch({ campus })} />
       <BatchFunnel students={finalYear} scope={scope} studentLink={props.studentLink} />
+      <ReadyNoOffer students={finalYear} scope={scope} studentLink={props.studentLink} />
+      <EveryOffer students={students} scope={scope} studentLink={props.studentLink} />
       <DomainReadiness
         students={students}
         modules={data.skills.domain}

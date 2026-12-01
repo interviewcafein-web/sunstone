@@ -34,7 +34,17 @@ export interface CodingStudent {
   /** Centre of Excellence track, e.g. "DE Tech". */
   track: string | null;
   placed: 'full-time' | 'internship' | null;
-  offers: { company: string | null; role: string | null; fullTime: boolean }[];
+  offers: {
+    company: string | null;
+    role: string | null;
+    fullTime: boolean;
+    /** Older saved copies have none of these. */
+    lpa?: number | null;
+    stipend?: number | null;
+    selected?: string | null;
+    joining?: string | null;
+    crc?: string | null;
+  }[];
   pipeline: { eligible: number; applied: number; shortlisted: number; interviews: number };
   /** By cycle key. */
   amcat: Record<string, CycleScores>;
@@ -42,6 +52,8 @@ export interface CodingStudent {
   mocks: Record<string, number | null>;
   solved: number | null;
   attendance: number | null;
+  /** Internal exams average %, when the saved copy has it. */
+  exams?: number | null;
 }
 
 export interface DeliverySection {
