@@ -29,6 +29,25 @@ export interface Student {
   placement?: 'full-time' | 'internship';
   /** A special track HQ put the student in, e.g. the Centre of Excellence "DE Tech". Staff only. */
   track?: string;
+  /**
+   * Platforms whose username campus staff or HQ have checked, and when (who checked: staff
+   * only). Only while the username is the one that was checked.
+   */
+  verified?: Partial<Record<PlatformId, { at: string; by?: string }>>;
+  /** The viewer may check this student's profiles (staff of the student's campus, or HQ). */
+  canCheck?: boolean;
+}
+
+/** The platforms with a usable username: what there is to check. */
+export const linkedPlatforms = (student: Pick<Student, 'handles' | 'invalid'>) =>
+  (Object.keys(student.handles) as PlatformId[]).filter(
+    (platform) => student.handles[platform] && !student.invalid.includes(platform)
+  );
+
+/** Every linked profile checked: the student gets the blue tick. */
+export function isVerified(student: Pick<Student, 'handles' | 'invalid' | 'verified'>) {
+  const linked = linkedPlatforms(student);
+  return linked.length > 0 && linked.every((platform) => student.verified?.[platform]);
 }
 
 export interface StudentsResponse {

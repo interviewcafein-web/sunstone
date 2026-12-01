@@ -23,6 +23,8 @@ import {
   StudentAssessments,
   type StudentSection,
 } from '@/components/assessments/StudentAssessments';
+import { ProfileChecks } from '@/components/verify/ProfileChecks';
+import { VerifiedTick } from '@/components/verify/VerifiedTick';
 import { Avatar } from '@/components/common/Avatar';
 import { CodingOverview } from '@/components/coding/CodingOverview';
 import { PlatformPanel } from '@/components/coding/PlatformPanel';
@@ -45,7 +47,7 @@ import {
   type Platform,
   type PlatformId,
 } from '@/lib/coding-profiles/types';
-import type { Student } from '@/lib/students/types';
+import { isVerified, type Student } from '@/lib/students/types';
 import { cn } from '@/lib/utils';
 import { InlineLoader } from '@/components/common/PageLoader';
 
@@ -242,8 +244,11 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
         <div className="relative flex items-center gap-4">
           {name && <Avatar name={name} className="size-14 text-base ring-4 ring-white/20" />}
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
               {name ?? 'Look up a coding profile'}
+              {student && isVerified(student) && (
+                <VerifiedTick className="animate-pop size-6 sm:size-7" />
+              )}
             </h1>
             <StatusTags status={student?.status} size="md" className="mt-1.5" />
             <p className="text-brand-100 mt-1 text-sm">
@@ -306,6 +311,8 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
       {category === 'coding' && (
         <div key="coding" className="animate-rise space-y-6">
           {/* Editing leads to the staff-only lookup page, so visitors without a login don't see it. */}
+          {/* Campus staff and HQ check the profiles are really the student's (the blue tick). */}
+          {student?.canCheck && hasHandles && <ProfileChecks student={student} />}
           {hasHandles ? (
             signedIn && (
               <details className="group shadow-card rounded-2xl border border-slate-200 bg-surface">
@@ -347,6 +354,9 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
                   >
                     <PlatformLogo platform={platform.id} />
                     {platform.name}
+                    {student?.verified?.[platform.id] && (
+                      <VerifiedTick title={`${platform.name} verified`} className="size-3.5" />
+                    )}
                     <TabCount query={query} />
                   </TabButton>
                 ))}

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowDown, CalendarCheck, ClipboardCheck, Crown, Award } from 'lucide-react';
 
+import { VerifiedTick } from '@/components/verify/VerifiedTick';
 import { StudentPhoto } from '@/components/common/StudentPhoto';
 import { photoOf } from '@/lib/students/photo';
 import { PlatformLogo } from '@/components/profile/PlatformLogo';
@@ -13,7 +14,7 @@ import type { PlatformSummary } from '@/lib/coding-profiles/summaries';
 import type { Platform, PlatformId } from '@/lib/coding-profiles/types';
 import type { StudentMetrics } from '@/lib/assessments';
 import { scoreFill, scoreTone } from '@/lib/assessments';
-import type { Student } from '@/lib/students/types';
+import { type Student, isVerified } from '@/lib/students/types';
 import { zoneById, type ZoneResult } from '@/lib/students/zones';
 import type { SortKey } from '@/routes/students';
 import { cn } from '@/lib/utils';
@@ -222,14 +223,17 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
                         className="size-10"
                       />
                       <div className="min-w-0 flex-1">
-                        <Link
-                          to="/s/$slug"
-                          params={{ slug: student.slug }}
-                          className="block truncate font-semibold text-slate-900 hover:underline"
-                          title={student.name}
-                        >
-                          {student.name}
-                        </Link>
+                        <span className="flex min-w-0 items-center gap-1">
+                          <Link
+                            to="/s/$slug"
+                            params={{ slug: student.slug }}
+                            className="truncate font-semibold text-slate-900 hover:underline"
+                            title={student.name}
+                          >
+                            {student.name}
+                          </Link>
+                          {isVerified(student) && <VerifiedTick />}
+                        </span>
                         <div
                           className="truncate text-xs text-slate-500"
                           title={`${student.campus} · ${cohortLabel(student.course, student.batch)}`}

@@ -27,6 +27,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as StudentsRouteImport } from './routes/students'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
 import { Route as SSlugCardRouteImport } from './routes/s.$slug_.card'
 
@@ -119,6 +120,11 @@ const TeamRoute = TeamRouteImport.update({
   path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/team.lazy').then((d) => d.Route))
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/verify.lazy').then((d) => d.Route))
 const SSlugRoute = SSlugRouteImport.update({
   id: '/s/$slug',
   path: '/s/$slug',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/resources': typeof ResourcesRoute
   '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
+  '/verify': typeof VerifyRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
   '/s/$slug/card': typeof SSlugCardRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/resources': typeof ResourcesRoute
   '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
+  '/verify': typeof VerifyRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
   '/s/$slug/card': typeof SSlugCardRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/resources': typeof ResourcesRoute
   '/students': typeof StudentsRoute
   '/team': typeof TeamRoute
+  '/verify': typeof VerifyRoute
   '/coding-usernames': typeof CodingUsernamesLazyRoute
   '/s/$slug': typeof SSlugRoute
   '/s/$slug_/card': typeof SSlugCardRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/students'
     | '/team'
+    | '/verify'
     | '/coding-usernames'
     | '/s/$slug'
     | '/s/$slug/card'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/students'
     | '/team'
+    | '/verify'
     | '/coding-usernames'
     | '/s/$slug'
     | '/s/$slug/card'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/students'
     | '/team'
+    | '/verify'
     | '/coding-usernames'
     | '/s/$slug'
     | '/s/$slug_/card'
@@ -277,6 +289,7 @@ export interface RootRouteChildren {
   ResourcesRoute: typeof ResourcesRoute
   StudentsRoute: typeof StudentsRoute
   TeamRoute: typeof TeamRoute
+  VerifyRoute: typeof VerifyRoute
   CodingUsernamesLazyRoute: typeof CodingUsernamesLazyRoute
   SSlugRoute: typeof SSlugRoute
   SSlugCardRoute: typeof SSlugCardRoute
@@ -403,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$slug': {
       id: '/s/$slug'
       path: '/s/$slug'
@@ -437,6 +457,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResourcesRoute: ResourcesRoute,
   StudentsRoute: StudentsRoute,
   TeamRoute: TeamRoute,
+  VerifyRoute: VerifyRoute,
   CodingUsernamesLazyRoute: CodingUsernamesLazyRoute,
   SSlugRoute: SSlugRoute,
   SSlugCardRoute: SSlugCardRoute,

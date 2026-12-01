@@ -6,7 +6,7 @@ import type { Student } from '../src/lib/students/types';
 import { type Viewer, seesCampus } from './_auth';
 import { db } from './_db';
 
-const PLATFORMS: PlatformId[] = [
+export const PLATFORMS: PlatformId[] = [
   'leetcode',
   'geeksforgeeks',
   'hackerrank',
@@ -24,11 +24,37 @@ const COLUMNS = `id, username, campus_id, name, campus, program, admission_year,
     from placements p where p.lms_user_id = students.lms_user_id and not p.withdrawn) as placement,
   (select t.track from student_tracks t where t.lms_user_id = students.lms_user_id) as track`;
 
+/** Profile checks still standing (api/student.ts POST), when the table exists. */
+const CHECKS = `(select coalesce(json_object_agg(v.platform, json_build_object('handle', v.handle,
+    'at', v.checked_at, 'by', coalesce(v.checked_name, v.checked_by))), '{}')
+  from profile_checks v where v.student_id = students.id) as checks`;
+
+/**
+ * Whether the profile_checks table exists (db/migrations/033_profile_checks.sql). Until it is
+ * created, students load as before and nobody is offered the checks. Asked again every minute
+ * while missing; once found, kept.
+ */
+let checksFound = false;
+let checksAskedAt = 0;
+export async function profileChecksReady(): Promise<boolean> {
+  if (checksFound || Date.now() - checksAskedAt < 60_000) return checksFound;
+  checksAskedAt = Date.now();
+  try {
+    const [row] = await db()`select to_regclass('public.profile_checks') is not null as ready`;
+    checksFound = Boolean(row?.ready);
+  } catch {
+    checksFound = false;
+  }
+  return checksFound;
+}
+
+const columns = (checks: boolean) => (checks ? `${COLUMNS}, ${CHECKS}` : COLUMNS);
+
 type Row = Record<string, unknown>;
 
 const text = (value: unknown) => (value == null ? null : String(value));
 
-function toStudent(row: Row, staff: boolean): Student {
+function toStudent(row: Row, staff: boolean, checksReady = false): Student {
   const handles: Handles = {};
   for (const platform of PLATFORMS) {
     if (row[platform]) handles[platform] = String(row[platform]);
@@ -52,6 +78,19 @@ function toStudent(row: Row, staff: boolean): Student {
     student.placement = row.placement;
   }
   if (staff && row.track) student.track = String(row.track);
+  if (staff && checksReady) student.canCheck = true;
+  // Profile checks still standing: the username is the one that was checked. Who checked is
+  // for staff; the tick itself shows on the public profile too.
+  const checks = (row.checks ?? {}) as Record<string, { handle: string; at: string; by: string }>;
+  for (const platform of PLATFORMS) {
+    const check = checks[platform];
+    const handle = handles[platform];
+    if (!check || !handle || handle.toLowerCase() !== String(check.handle).toLowerCase()) continue;
+    student.verified ??= {};
+    student.verified[platform] = staff
+      ? { at: String(check.at), by: String(check.by) }
+      : { at: String(check.at) };
+  }
   if (staff && (row.is_debarred || row.is_inactive)) {
     student.status = {};
     if (row.is_debarred) {
@@ -75,14 +114,15 @@ export const NOT_LEFT_OUT = (column = 'program') =>
 
 /** Everyone on the platform that this staff member may see (campus staff: their campuses). */
 export async function listStudents(viewer: Viewer): Promise<Student[]> {
+  const checks = await profileChecksReady();
   const rows = await db().query(
-    `select ${COLUMNS} from students
+    `select ${columns(checks)} from students
      where on_platform and ($1::int[] is null or campus_id = any($1::int[]))
        and ${NOT_LEFT_OUT()}
      order by name`,
     [viewer.campusIds]
   );
-  return rows.map((row) => toStudent(row, true));
+  return rows.map((row) => toStudent(row, true, checks));
 }
 
 /**
@@ -91,8 +131,9 @@ export async function listStudents(viewer: Viewer): Promise<Student[]> {
  * public view: only students who linked a coding profile, and nothing about LMS standing.
  */
 export async function findStudent(slug: string, viewer: Viewer | null): Promise<Student | null> {
+  const checks = await profileChecksReady();
   const [row] = await db().query(
-    `select ${COLUMNS}, form_submitted_at is not null as linked from students
+    `select ${columns(checks)}, form_submitted_at is not null as linked from students
      where on_platform and (lower(username) = lower($1) or $1 = any(legacy_slugs))
      limit 1`,
     [slug]
@@ -101,7 +142,62 @@ export async function findStudent(slug: string, viewer: Viewer | null): Promise<
   const staff =
     viewer !== null && seesCampus(viewer, row.campus_id == null ? null : Number(row.campus_id));
   if (!staff && !row.linked) return null;
-  return toStudent(row, staff);
+  return toStudent(row, staff, checks);
 }
 
 export const hasDatabase = () => Boolean(process.env.DATABASE_URL);
+
+/**
+ * Marks a student's coding profiles as checked (or takes the check back), for staff who may
+ * see the student's campus. Only platforms where the student has a usable username count; the
+ * username is kept with the check. Returns the student as staff see them, or an error.
+ */
+export async function checkProfiles(
+  viewer: Viewer,
+  slug: string,
+  platforms: PlatformId[],
+  verified: boolean
+): Promise<{ student: Student } | { status: number; error: string }> {
+  if (!(await profileChecksReady())) {
+    return { status: 503, error: 'Profile checks switch on after the database update.' };
+  }
+  const [row] = await db().query(
+    `select id, campus_id, invalid_handles, ${PLATFORMS.join(', ')} from students
+     where on_platform and (lower(username) = lower($1) or $1 = any(legacy_slugs))
+     limit 1`,
+    [slug]
+  );
+  if (!row) return { status: 404, error: 'Student not found' };
+  if (!seesCampus(viewer, row.campus_id == null ? null : Number(row.campus_id))) {
+    return { status: 403, error: 'You can only check students of your own campuses' };
+  }
+  const invalid = (row.invalid_handles as string[] | null) ?? [];
+  const chosen = platforms.filter(
+    (platform) => PLATFORMS.includes(platform) && row[platform] && !invalid.includes(platform)
+  );
+  if (!chosen.length) return { status: 400, error: 'No coding profile to check here' };
+  if (verified) {
+    await db().query(
+      `insert into profile_checks (student_id, platform, handle, checked_by, checked_name)
+       select $1, p.platform, p.handle, $4, $5
+       from unnest($2::text[], $3::text[]) as p(platform, handle)
+       on conflict (student_id, platform) do update set handle = excluded.handle,
+         checked_by = excluded.checked_by, checked_name = excluded.checked_name,
+         checked_at = now()`,
+      [
+        row.id,
+        chosen,
+        chosen.map((platform) => String(row[platform])),
+        viewer.user,
+        viewer.name ?? viewer.user,
+      ]
+    );
+  } else {
+    await db().query(
+      `delete from profile_checks where student_id = $1 and platform = any($2::text[])`,
+      [row.id, chosen]
+    );
+  }
+  const student = await findStudent(slug, viewer);
+  return student ? { student } : { status: 404, error: 'Student not found' };
+}

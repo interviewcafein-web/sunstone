@@ -19,6 +19,7 @@ const PAGES = [
   { to: '/placements', label: 'Placements' },
   { to: '/issues', label: 'Issues' },
   { to: '/resources', label: 'Resources' },
+  { to: '/verify', label: 'Verify Profiles' },
 ] as const;
 
 const VIEWS: { view?: CampusViewId; label: string }[] = [

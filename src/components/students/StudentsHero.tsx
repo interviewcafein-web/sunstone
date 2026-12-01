@@ -1,7 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
 import { Activity, CheckCircle2, Clock, Link2, TrendingUp, Users } from 'lucide-react';
 
+import { VerifiedTick } from '@/components/verify/VerifiedTick';
 import { BlurText } from '@/components/motion';
+import { Link } from '@tanstack/react-router';
+
 import { CountUp } from '@/components/common/CountUp';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +67,17 @@ export function StudentsHero({
               : `Coding stats refreshed every night · list checked ${new Date(checkedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`}
           </p>
         </div>
-        <UpdatedBadge updatedAt={updatedAt} loading={loading} />
+        <div className="flex flex-col items-end gap-2">
+          <UpdatedBadge updatedAt={updatedAt} loading={loading} />
+          {/* Campus staff and HQ check each student's coding usernames (the blue tick). */}
+          <Link
+            to="/verify"
+            className="text-brand-800 hover:bg-brand-50 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold shadow-sm"
+          >
+            <VerifiedTick />
+            Verify Profiles
+          </Link>
+        </div>
       </div>
 
       <dl className="relative mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
