@@ -139,8 +139,8 @@ export default function ProgramsView({
         Each program across {campus ? 'this campus' : 'the campuses'}, batch by batch (a batch is
         named by its admission year). <Dot color={KIND_COLOR.coding} /> PRIME Coding Domain and{' '}
         <Dot color={KIND_COLOR.elq} /> PRIME ELQ beside <Dot color={KIND_COLOR.university} /> the
-        university&rsquo;s own subjects. The last year of each program (B.Tech and BE 4 years, BCA
-        3, MCA 2) is the placement year.{updated ? ` Updated ${updated}.` : ''}
+        university&rsquo;s own subjects. The last year of each program (B.Tech, including BE, 4
+        years, BCA 3, MCA 2) is the placement year.{updated ? ` Updated ${updated}.` : ''}
       </p>
       <ProgramCards programs={programs} onPick={onPick} picked={program} />
       <ProgramTable

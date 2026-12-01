@@ -3,6 +3,8 @@
 // PRIME ELQ (Aptitude, Communication), and the university's own subjects (classes, attendance,
 // internal exams), with placements. Served by api/prime.ts (GET /api/prime?part=programs).
 //
+// BE counts as B.Tech (the same 4-year program under another name).
+//
 // The rows carry sums, not just averages, so the page can add campuses and batches up correctly
 // (a big batch counts for more). Saved once as a snapshot ('programs') for everyone and narrowed to
 // the viewer's campuses on each request.
@@ -86,13 +88,18 @@ export interface ProgramRow {
 
 const blankClasses = (): ClassSums => ({ students: 0, sessions: 0, present: 0, hours: 0 });
 const num = (value: unknown) => (value == null ? 0 : Number(value));
+/** BE is B.Tech under another name (4 years, same PRIME curriculum): one program here. */
+const programOf = (program: unknown) => (String(program) === 'BE' ? 'B.Tech' : String(program));
+const PROGRAM_SQL = `case when program = 'BE' then 'B.Tech' else program end`;
+
 const keyOf = (
   row: { campus_id: unknown; program: unknown; admission_year: unknown } | Record<string, unknown>
-) => `${row.campus_id}|${row.program}|${row.admission_year}`;
+) => `${row.campus_id}|${programOf(row.program)}|${row.admission_year}`;
 
 export async function programRows(): Promise<{ rows: ProgramRow[]; syncedAt: string }> {
   const roster = `roster as (
-       select lms_user_id, campus_id, campus, program, admission_year from students
+       select lms_user_id, campus_id, campus, ${PROGRAM_SQL} as program, admission_year
+       from students
        where on_platform and campus_id is not null and admission_year is not null
          and program in ${PROGRAMS})`;
   // One request for all of them (a read-only transaction), then ELQ.
@@ -246,12 +253,14 @@ export async function programRows(): Promise<{ rows: ProgramRow[]; syncedAt: str
 
   // Delivery tracker, by campus code → id.
   const idOf = new Map(codes.map((row) => [String(row.code), Number(row.id)]));
-  const topicsOf = new Map(
-    topics.map((row) => [`${row.program}|${row.batch_year}`, num(row.topics)])
-  );
+  const topicsOf = new Map<string, number>();
+  for (const row of topics) {
+    const key = `${programOf(row.program)}|${row.batch_year}`;
+    topicsOf.set(key, Math.max(topicsOf.get(key) ?? 0, num(row.topics)));
+  }
   const dlvKey = (row: Record<string, unknown>) => {
     const id = idOf.get(String(row.campus_code).trim());
-    return id === undefined ? null : `${id}|${row.program}|${row.batch_year}`;
+    return id === undefined ? null : `${id}|${programOf(row.program)}|${row.batch_year}`;
   };
   for (const row of targets) {
     const key = dlvKey(row);
