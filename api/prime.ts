@@ -8,6 +8,9 @@
 //   GET /api/prime?part=exams[&campus=ID]
 //                                Vertex: university internal exams per campus × program × batch ×
 //                                semester × Mid/End: coverage, average, pass rate, score bands
+//   GET /api/prime?part=attendance[&campus=ID]
+//                                Vertex: this term's classes per campus × program × batch × subject
+//                                (university, PRIME Coding, ELQ) with faculty, and weekly attendance
 //   GET /api/prime?part=programs[&campus=ID]
 //                                Vertex: every campus × program × batch: PRIME coding, ELQ and
 //                                university subjects side by side, and placements
@@ -28,6 +31,7 @@ import { db } from './_db';
 import { ELQ_SUBJECT, elqRowsSnapshot, narrowElq, withPlanned } from './_elq';
 import { narrowPrograms, programRowsSnapshot } from './_programs';
 import { narrowExams, uniExamsSnapshot } from './_uniexams';
+import { attendanceSnapshot, narrowAttendance } from './_attendance';
 import { placementReport, placementRowsSnapshot } from './_placements';
 import {
   HOURS_PER_CREDIT,
@@ -114,6 +118,15 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
     } catch (error) {
       console.error('[prime exams]', error);
       return json(503, { error: 'The university exams could not be loaded. Try again shortly.' });
+    }
+  }
+  // Vertex: attendance for every campus (api/_attendance.ts).
+  if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'attendance') {
+    try {
+      return json(200, narrowAttendance(await attendanceSnapshot(context), viewer, campusId));
+    } catch (error) {
+      console.error('[prime attendance]', error);
+      return json(503, { error: 'Attendance could not be loaded. Try again shortly.' });
     }
   }
   // Vertex: programs compared across campuses (api/_programs.ts).

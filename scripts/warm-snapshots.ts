@@ -11,6 +11,7 @@ import { codingRows } from '../api/_coding';
 import { elqRows } from '../api/_elq';
 import { programRows } from '../api/_programs';
 import { uniExams } from '../api/_uniexams';
+import { attendanceAll } from '../api/_attendance';
 import { dataVersion, remake } from '../api/_snapshot';
 import { placementRows } from '../api/_placements';
 import { primeRows } from '../api/_prime';
@@ -35,6 +36,9 @@ else {
   );
   await remake('uniexams', uniExams, version).catch((error) =>
     console.error('University exams not made:', error)
+  );
+  await remake('attendance', attendanceAll, version).catch((error) =>
+    console.error('Attendance not made:', error)
   );
 }
 

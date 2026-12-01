@@ -103,13 +103,7 @@ export const CAMPUS_VIEWS: CampusView[] = [
   { id: 'elq-faculty', label: 'Faculty', short: 'Faculty', group: 'prime', stream: 'elq' },
   { id: 'elq-students', label: 'Students', short: 'Students', group: 'prime', stream: 'elq' },
   { id: 'elq-amcat', label: 'AMCAT', short: 'AMCAT', group: 'prime', stream: 'elq' },
-  {
-    id: 'attendance',
-    label: 'Attendance',
-    short: 'Attendance',
-    group: 'academics',
-    oneCampus: true,
-  },
+  { id: 'attendance', label: 'Attendance', short: 'Attendance', group: 'academics' },
   { id: 'exam', label: 'University Exams', short: 'Exams', group: 'academics' },
   {
     id: 'students',
