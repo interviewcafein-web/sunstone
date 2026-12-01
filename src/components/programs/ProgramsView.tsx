@@ -105,23 +105,7 @@ export default function ProgramsView({
     (row) => (!program || row.program === program) && (!batch || row.admission_year === batch)
   );
   // Batches that passed out, with no one left on the platform, are already gone; keep the rest.
-  const programs = useMemo(
-    () =>
-      groupBy(rows, (row) => row.program)
-        .map(([name, list]) => ({
-          program: name,
-          total: addRows(list, { program: name }),
-          batches: groupBy(list, (row) => String(row.admission_year))
-            .map(([year, items]) => ({
-              year: Number(year),
-              total: addRows(items, { program: name, admission_year: Number(year) }),
-              campuses: [...items].sort((a, b) => b.students - a.students),
-            }))
-            .sort((a, b) => b.year - a.year),
-        }))
-        .sort((a, b) => compareProgram(a.program, b.program)),
-    [rows]
-  );
+  const programs = useMemo(() => programGroups(rows), [rows]);
   if (!rows.length) {
     return (
       <div className={cn(panel, 'border-dashed p-8 text-center')}>
@@ -166,15 +150,38 @@ function Dot({ color }: { color: string }) {
   );
 }
 
-/** The program cards on their own, for the overall view (Campuses → Overview, every campus). */
+/**
+ * The programs as rows for the overall view (Campuses → Overview, every campus): one row per
+ * program, opened in place for its batches and a batch for its campuses.
+ */
 export function ProgramsAtAGlance({
   rows,
-  onOpen,
+  scope,
+  onPick,
 }: {
   rows: ProgramRow[];
-  onOpen: (program: string) => void;
+  scope: string;
+  onPick: ProgramsViewProps['onPick'];
 }) {
-  const programs = groupBy(rows, (row) => row.program)
+  const programs = useMemo(() => programGroups(rows), [rows]);
+  if (!programs.length) return null;
+  return (
+    <ProgramTable
+      programs={programs}
+      allCampuses
+      scope={scope}
+      rows={rows}
+      onPick={onPick}
+      openPrograms={false}
+      title="Programs"
+      description="One row per program, every campus together. Open a program for its batches (the placement year is marked), and a batch for each campus."
+    />
+  );
+}
+
+/** Rows grouped as program → batch → campuses. */
+function programGroups(rows: ProgramRow[]): ProgramGroup[] {
+  return groupBy(rows, (row) => row.program)
     .map(([name, list]) => ({
       program: name,
       total: addRows(list, { program: name }),
@@ -182,30 +189,11 @@ export function ProgramsAtAGlance({
         .map(([year, items]) => ({
           year: Number(year),
           total: addRows(items, { program: name, admission_year: Number(year) }),
-          campuses: items,
+          campuses: [...items].sort((a, b) => b.students - a.students),
         }))
         .sort((a, b) => b.year - a.year),
     }))
     .sort((a, b) => compareProgram(a.program, b.program));
-  if (!programs.length) return null;
-  return (
-    <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <GraduationCap className="text-brand-700 dark:text-brand-300 size-4.5" aria-hidden />
-            Programs at a Glance
-          </h2>
-          <p className="text-sm text-slate-500">
-            Every campus together. <Dot color={KIND_COLOR.coding} /> PRIME Coding,{' '}
-            <Dot color={KIND_COLOR.elq} /> ELQ and <Dot color={KIND_COLOR.university} /> university
-            subjects; the placement-year batch below. Click a program for its batches and campuses.
-          </p>
-        </div>
-      </div>
-      <ProgramCards programs={programs} onPick={({ program }) => program && onOpen(program)} />
-    </section>
-  );
 }
 
 type ProgramGroup = {
@@ -373,14 +361,21 @@ function ProgramTable({
   scope,
   rows,
   onPick,
+  openPrograms = true,
+  title,
+  description,
 }: {
   programs: ProgramGroup[];
   allCampuses: boolean;
   scope: string;
   rows: ProgramRow[];
   onPick: ProgramsViewProps['onPick'];
+  /** Programs start open (the Programs tab) or closed, one row each (the overview). */
+  openPrograms?: boolean;
+  title?: string;
+  description?: string;
 }) {
-  const programFold = useFold(true);
+  const programFold = useFold(openPrograms);
   const batchFold = useFold(false);
   const columns: ExportColumn<ProgramRow>[] = [
     { header: 'Program', value: (row) => row.program },
@@ -419,8 +414,11 @@ function ProgramTable({
     <section className={cn(panel, 'p-5')}>
       <Title
         icon={Layers}
-        title={allCampuses ? 'Program → Batch → Campus' : 'Program → Batch'}
-        description={`Open a program for its batches${allCampuses ? ', and a batch for each campus' : ''}. The placement-year batch is marked.`}
+        title={title ?? (allCampuses ? 'Program → Batch → Campus' : 'Program → Batch')}
+        description={
+          description ??
+          `Open a program for its batches${allCampuses ? ', and a batch for each campus' : ''}. The placement-year batch is marked.`
+        }
         aside={
           <ExportButtons
             name={`programs-${scope}`}

@@ -316,14 +316,10 @@ export default function CampusHubPage() {
               insight={insight}
               pains={
                 search.campus ? undefined : (
-                  <OverallIssues
-                    insight={insight}
+                  <OverallPrograms
                     program={search.program}
                     batch={search.batch}
-                    onPick={(name) =>
-                      set({ campus: campuses.find((campus) => campus.name === name)?.id })
-                    }
-                    onProgram={(program) => set({ view: 'programs', program, batch: undefined })}
+                    onPick={(patch) => set(patch)}
                   />
                 )
               }
@@ -343,13 +339,23 @@ export default function CampusHubPage() {
                     batch={search.batch}
                   />
                 ) : (
-                  <CampusTiles
-                    first={3}
-                    title="Campuses"
-                    campuses={campuses}
-                    groups={insight.groups}
-                    onPick={(id) => set({ campus: id })}
-                  />
+                  <>
+                    <CampusTiles
+                      first={3}
+                      title="Campuses"
+                      campuses={campuses}
+                      groups={insight.groups}
+                      onPick={(id) => set({ campus: id })}
+                    />
+                    <OverallPains
+                      insight={insight}
+                      program={search.program}
+                      batch={search.batch}
+                      onPick={(name) =>
+                        set({ campus: campuses.find((campus) => campus.name === name)?.id })
+                      }
+                    />
+                  </>
                 )
               }
             />
@@ -664,37 +670,47 @@ function PrimeSection({
   );
 }
 
-/**
- * The overall view's top: pain points by category (which campuses, and why), then the programs
- * at a glance. One campus keeps its own detailed pain points.
- */
-function OverallIssues({
+/** The program rows of the page's program and batch choice (every campus). */
+function useOverallRows(program?: string, batch?: number) {
+  const programs = usePrograms();
+  const rows = (programs.data?.rows ?? []).filter(
+    (row) => (!program || row.program === program) && (!batch || row.admission_year === batch)
+  );
+  return { rows, pending: programs.isPending };
+}
+
+/** The overall view's top: each program in one row, opened in place for batches and campuses. */
+function OverallPrograms({
+  program,
+  batch,
+  onPick,
+}: {
+  program?: string;
+  batch?: number;
+  onPick: (patch: Partial<CampusSearch>) => void;
+}) {
+  const { rows, pending } = useOverallRows(program, batch);
+  if (pending)
+    return <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Loading programs" />;
+  const scope = ['All Campuses', program, batch].filter(Boolean).join(' · ');
+  return <ProgramsAtAGlance rows={rows} scope={scope} onPick={onPick} />;
+}
+
+/** The overall view's pain points by category, lower down: one row, opened in place. */
+function OverallPains({
   insight,
   program,
   batch,
   onPick,
-  onProgram,
 }: {
   insight: ReturnType<typeof useInsightScope>;
   program?: string;
   batch?: number;
   onPick: (campus: string) => void;
-  onProgram: (program: string) => void;
 }) {
-  const programs = usePrograms();
-  // Under the page's program and batch choice, as the rest of the overview.
-  const rows = (programs.data?.rows ?? []).filter(
-    (row) => (!program || row.program === program) && (!batch || row.admission_year === batch)
-  );
+  const { rows } = useOverallRows(program, batch);
   return (
-    <>
-      <CategoryIssues groups={insight.groups} rows={rows} pains={insight.pains} onPick={onPick} />
-      {programs.isPending ? (
-        <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Loading programs" />
-      ) : (
-        <ProgramsAtAGlance rows={rows} onOpen={onProgram} />
-      )}
-    </>
+    <CategoryIssues groups={insight.groups} rows={rows} pains={insight.pains} onPick={onPick} />
   );
 }
 

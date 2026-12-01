@@ -299,6 +299,8 @@ export function CategoryIssues({
   pains: PainPoint[];
   onPick: (campus: string) => void;
 }) {
+  const [open, setOpen] = useState<CategoryId | null>(null);
+  const [all, setAll] = useState(false);
   const issues = campusIssues(groups, rows);
   const total = new Set([...groups.map((group) => group.key), ...rows.map((row) => row.campus)])
     .size;
@@ -312,7 +314,8 @@ export function CategoryIssues({
             Pain Points by Category
           </h2>
           <p className="text-sm text-slate-500">
-            Which campuses have an issue in each area, worst first. Click a campus to open it.
+            Which campuses have an issue in each area. Open a category to see the campuses, worst
+            first; click a campus to open it.
           </p>
         </div>
         <span className="flex items-center gap-3 text-xs text-slate-500">
@@ -336,20 +339,79 @@ export function CategoryIssues({
           ))}
         </div>
       )}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {CATEGORIES.map((category) => (
-          <CategoryCard
-            key={category.id}
-            category={category}
-            campuses={issues[category.id]}
-            total={total}
-            overall={pains.filter(
-              (point) => point.dimension && point.dimension === category.dimension
-            )}
-            onPick={onPick}
-          />
-        ))}
+      {/* One row of categories; a category opens its campuses below it, or See All opens every one. */}
+      <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {CATEGORIES.map((category) => {
+          const list = issues[category.id];
+          const serious = list.some((item) => item.severity === 'high');
+          const on = !all && open === category.id;
+          const Icon = category.icon;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              aria-expanded={on}
+              onClick={() => {
+                setAll(false);
+                setOpen(on ? null : category.id);
+              }}
+              title={category.hint}
+              className={cn(
+                'flex min-w-36 flex-1 shrink-0 flex-col gap-1 rounded-xl border p-3 text-left transition-colors',
+                on
+                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                  : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-sm font-bold">
+                <Icon className="text-brand-700 dark:text-brand-300 size-4" aria-hidden />
+                {category.label}
+              </span>
+              <span
+                className={cn(
+                  'text-xs font-semibold',
+                  !list.length
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : serious
+                      ? 'text-red-600 dark:text-red-300'
+                      : 'text-amber-600 dark:text-amber-300'
+                )}
+              >
+                {list.length ? `${list.length} of ${total} campuses` : 'On track'}
+              </span>
+            </button>
+          );
+        })}
       </div>
+      <div className="mt-2 flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setAll((value) => !value);
+            setOpen(null);
+          }}
+          className="text-brand-700 text-xs font-semibold hover:underline"
+        >
+          {all ? 'Close All' : 'See All Categories'}
+        </button>
+      </div>
+      {(all || open) && (
+        <div className={cn('mt-3 grid gap-3', all && 'md:grid-cols-2 xl:grid-cols-3')}>
+          {CATEGORIES.filter((category) => all || category.id === open).map((category) => (
+            <CategoryCard
+              key={category.id}
+              category={category}
+              campuses={issues[category.id]}
+              total={total}
+              overall={pains.filter(
+                (point) => point.dimension && point.dimension === category.dimension
+              )}
+              onPick={onPick}
+              expanded={!all}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -360,14 +422,17 @@ function CategoryCard({
   total,
   overall,
   onPick,
+  expanded = false,
 }: {
   category: CategoryInfo;
   campuses: CampusIssue[];
   total: number;
   overall: PainPoint[];
   onPick: (campus: string) => void;
+  /** The one category open: every campus, in columns. */
+  expanded?: boolean;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(expanded);
   const shown = all ? campuses : campuses.slice(0, 4);
   const Icon = category.icon;
   const serious = campuses.filter((item) => item.severity === 'high').length;
@@ -405,7 +470,7 @@ function CategoryCard({
           No campus needs attention here.
         </p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className={cn('mt-3 gap-x-6 gap-y-2', expanded ? 'grid md:grid-cols-2' : 'space-y-2')}>
           {shown.map((item) => (
             <li key={item.campus}>
               <button
@@ -428,7 +493,7 @@ function CategoryCard({
           ))}
         </ul>
       )}
-      {campuses.length > 4 && (
+      {campuses.length > 4 && !expanded && (
         <button
           type="button"
           onClick={() => setAll((value) => !value)}
