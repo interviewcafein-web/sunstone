@@ -31,7 +31,8 @@ import { CampusTiles } from '@/components/insights/CampusTiles';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
 import ElqTab, { type ElqPart } from '@/components/coding-domain/ElqTab';
-import ProgramsView from '@/components/programs/ProgramsView';
+import ProgramsView, { ProgramsAtAGlance } from '@/components/programs/ProgramsView';
+import { CategoryIssues } from '@/components/insights/CategoryIssues';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
@@ -313,6 +314,19 @@ export default function CampusHubPage() {
             <InsightsBody
               key={search.campus ?? 'all'}
               insight={insight}
+              pains={
+                search.campus ? undefined : (
+                  <OverallIssues
+                    insight={insight}
+                    program={search.program}
+                    batch={search.batch}
+                    onPick={(name) =>
+                      set({ campus: campuses.find((campus) => campus.name === name)?.id })
+                    }
+                    onProgram={(program) => set({ view: 'programs', program, batch: undefined })}
+                  />
+                )
+              }
               showMap={Boolean(search.campus)}
               logos={logos}
               onPick={(key) =>
@@ -645,6 +659,40 @@ function PrimeSection({
       )}
       {fetching && !['syllabus', 'amcat', 'elq-amcat', 'cohort', 'readiness'].includes(view) && (
         <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
+      )}
+    </>
+  );
+}
+
+/**
+ * The overall view's top: pain points by category (which campuses, and why), then the programs
+ * at a glance. One campus keeps its own detailed pain points.
+ */
+function OverallIssues({
+  insight,
+  program,
+  batch,
+  onPick,
+  onProgram,
+}: {
+  insight: ReturnType<typeof useInsightScope>;
+  program?: string;
+  batch?: number;
+  onPick: (campus: string) => void;
+  onProgram: (program: string) => void;
+}) {
+  const programs = usePrograms();
+  // Under the page's program and batch choice, as the rest of the overview.
+  const rows = (programs.data?.rows ?? []).filter(
+    (row) => (!program || row.program === program) && (!batch || row.admission_year === batch)
+  );
+  return (
+    <>
+      <CategoryIssues groups={insight.groups} rows={rows} pains={insight.pains} onPick={onPick} />
+      {programs.isPending ? (
+        <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Loading programs" />
+      ) : (
+        <ProgramsAtAGlance rows={rows} onOpen={onProgram} />
       )}
     </>
   );

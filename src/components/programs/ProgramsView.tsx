@@ -166,6 +166,48 @@ function Dot({ color }: { color: string }) {
   );
 }
 
+/** The program cards on their own, for the overall view (Campuses → Overview, every campus). */
+export function ProgramsAtAGlance({
+  rows,
+  onOpen,
+}: {
+  rows: ProgramRow[];
+  onOpen: (program: string) => void;
+}) {
+  const programs = groupBy(rows, (row) => row.program)
+    .map(([name, list]) => ({
+      program: name,
+      total: addRows(list, { program: name }),
+      batches: groupBy(list, (row) => String(row.admission_year))
+        .map(([year, items]) => ({
+          year: Number(year),
+          total: addRows(items, { program: name, admission_year: Number(year) }),
+          campuses: items,
+        }))
+        .sort((a, b) => b.year - a.year),
+    }))
+    .sort((a, b) => compareProgram(a.program, b.program));
+  if (!programs.length) return null;
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <GraduationCap className="text-brand-700 dark:text-brand-300 size-4.5" aria-hidden />
+            Programs at a Glance
+          </h2>
+          <p className="text-sm text-slate-500">
+            Every campus together. <Dot color={KIND_COLOR.coding} /> PRIME Coding,{' '}
+            <Dot color={KIND_COLOR.elq} /> ELQ and <Dot color={KIND_COLOR.university} /> university
+            subjects; the placement-year batch below. Click a program for its batches and campuses.
+          </p>
+        </div>
+      </div>
+      <ProgramCards programs={programs} onPick={({ program }) => program && onOpen(program)} />
+    </section>
+  );
+}
+
 type ProgramGroup = {
   program: string;
   total: ProgramRow;
@@ -324,7 +366,6 @@ function Cells({ row }: { row: ProgramRow }) {
     </>
   );
 }
-
 
 function ProgramTable({
   programs,

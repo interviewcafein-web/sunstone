@@ -118,12 +118,15 @@ export function InsightsHeroTiles({ insight }: { insight: InsightScopeResult }) 
  */
 export function InsightsBody({
   insight,
+  pains: painsInstead,
   afterPains,
   showMap,
   logos,
   onPick,
 }: {
   insight: InsightScopeResult;
+  /** In place of the pain point list (every campus: pain points by category). */
+  pains?: ReactNode;
   logos?: Map<string, string | null>;
   /** A campus (or, in a campus, a batch) picked in the comparison. */
   onPick: (key: string) => void;
@@ -148,7 +151,7 @@ export function InsightsBody({
         ))}
       </div>
 
-      <PainPoints points={pains} scope={scopeName} columns={2} />
+      {painsInstead ?? <PainPoints points={pains} scope={scopeName} columns={2} />}
 
       {afterPains}
 
