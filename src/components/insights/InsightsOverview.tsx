@@ -136,8 +136,16 @@ export function InsightsBody({
   showMap: boolean;
 }) {
   const { scope, scoped, pains, scopeName, benchmark, groups, byCampus } = insight;
-  // Every campus is a long table: one bar until opened. A campus's few batches show at once.
-  const [compare, setCompare] = useState(!byCampus);
+  // The comparison is always open. Every campus: at the top, right under the five fronts; a
+  // campus's batches: after its pain points and figures.
+  const comparison = groups.length > 1 && (
+    <ComparisonHeatmap
+      groups={groups}
+      logos={byCampus ? logos : undefined}
+      noun={byCampus ? 'Campus' : 'Batch'}
+      onPick={onPick}
+    />
+  );
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -151,37 +159,13 @@ export function InsightsBody({
         ))}
       </div>
 
+      {byCampus && comparison}
+
       {painsInstead ?? <PainPoints points={pains} scope={scopeName} columns={2} />}
 
       {afterPains}
 
-      {groups.length > 1 &&
-        (compare ? (
-          <ComparisonHeatmap
-            groups={groups}
-            logos={byCampus ? logos : undefined}
-            noun={byCampus ? 'Campus' : 'Batch'}
-            onPick={onPick}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setCompare(true)}
-            className={cn(
-              panel,
-              'hover:border-brand-300 flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left'
-            )}
-          >
-            <span>
-              <span className="block text-lg font-bold">Campus Comparison</span>
-              <span className="block text-sm text-slate-500">
-                All {groups.length} campuses ranked on every front. Click to open, then click a
-                campus to look at it.
-              </span>
-            </span>
-            <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden />
-          </button>
-        ))}
+      {!byCampus && comparison}
 
       {showMap && <EngagementScatter rows={scoped} />}
 
@@ -425,6 +409,9 @@ function BandBar({ good, ok, risk }: { good: number; ok: number; risk: number })
 type SortKey = 'overall' | 'students' | 'critical' | DimensionId;
 
 /** Campuses (or batches) down the side, the five fronts across, each cell coloured by health. */
+/** Rows shown before "Show All". */
+const FIRST_ROWS = 10;
+
 function ComparisonHeatmap({
   groups,
   logos,
@@ -438,6 +425,7 @@ function ComparisonHeatmap({
   onPick: (key: string) => void;
 }) {
   const [sort, setSort] = useState<SortKey>('overall');
+  const [all, setAll] = useState(false);
   const valueOf = (group: GroupStats, key: SortKey) =>
     key === 'overall'
       ? group.overall
@@ -475,7 +463,7 @@ function ComparisonHeatmap({
     <section className={cn(panel, 'overflow-hidden')}>
       <div className="flex flex-wrap items-end justify-between gap-2 p-5 pb-3">
         <div>
-          <h2 className="text-lg font-bold">{noun} comparison</h2>
+          <h2 className="text-lg font-bold">{noun} Comparison</h2>
           <p className="text-sm text-slate-500">
             Green is doing well, amber average, red at risk. Click a column to rank, a row to open
             it.
@@ -506,7 +494,7 @@ function ComparisonHeatmap({
             </tr>
           </thead>
           <tbody>
-            {sorted.map((group, index) => (
+            {(all ? sorted : sorted.slice(0, FIRST_ROWS)).map((group, index) => (
               <tr
                 key={group.key}
                 onClick={() => onPick(group.key)}
@@ -577,6 +565,19 @@ function ComparisonHeatmap({
           </tbody>
         </table>
       </div>
+      {sorted.length > FIRST_ROWS && (
+        <div className="border-t border-slate-100 px-5 py-2.5">
+          <button
+            type="button"
+            onClick={() => setAll((value) => !value)}
+            className="text-brand-700 dark:text-brand-300 text-sm font-semibold hover:underline"
+          >
+            {all
+              ? 'Show Fewer'
+              : `Show All ${sorted.length} ${noun === 'Campus' ? 'Campuses' : `${noun}es`}`}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

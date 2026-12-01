@@ -6,6 +6,7 @@ import { AppBanner } from '@/components/common/AppBanner';
 import { BrandLockup } from '@/components/common/BrandLockup';
 import { NotificationBell } from '@/components/common/NotificationBell';
 import { ProfileMenu } from '@/components/common/ProfileMenu';
+import { SiteFooter } from '@/components/common/SiteFooter';
 import { VertexLogo } from '@/components/common/VertexLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { useIssues } from '@/lib/issuesApi';
@@ -131,27 +132,7 @@ function RootComponent() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-slate-500">
-          <BrandLockup logoClassName="h-4 opacity-80" primeClassName="text-[7px]" />
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>
-              Stats from LeetCode, GeeksforGeeks, HackerRank, Codeforces, CodeChef and GitHub
-            </span>
-            {user && (
-              <Link to="/coding-qr" className="font-medium hover:text-slate-700 hover:underline">
-                Coding Profile QR
-              </Link>
-            )}
-            <Link to="/app" className="font-medium hover:text-slate-700 hover:underline">
-              Android App
-            </Link>
-            <Link to="/privacy" className="font-medium hover:text-slate-700 hover:underline">
-              Privacy Policy
-            </Link>
-          </span>
-        </div>
-      </footer>
+      <SiteFooter signedIn={Boolean(user)} />
       {user && !onLoginPage && <AskVertex />}
     </div>
   );

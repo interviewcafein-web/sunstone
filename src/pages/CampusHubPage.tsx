@@ -354,6 +354,14 @@ export default function CampusHubPage() {
                   </>
                 ) : (
                   <>
+                    <OverallPains
+                      insight={insight}
+                      program={search.program}
+                      batch={search.batch}
+                      onPick={(name) =>
+                        set({ campus: campuses.find((campus) => campus.name === name)?.id })
+                      }
+                    />
                     <MockOverview
                       program={search.program}
                       batch={search.batch}
@@ -366,14 +374,6 @@ export default function CampusHubPage() {
                       campuses={campuses}
                       groups={insight.groups}
                       onPick={(id) => set({ campus: id })}
-                    />
-                    <OverallPains
-                      insight={insight}
-                      program={search.program}
-                      batch={search.batch}
-                      onPick={(name) =>
-                        set({ campus: campuses.find((campus) => campus.name === name)?.id })
-                      }
                     />
                   </>
                 )
