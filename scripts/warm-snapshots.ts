@@ -9,6 +9,7 @@ import { neon } from '@neondatabase/serverless';
 import { EVERYONE, campus, campusKey, campuses, metricsByCampus } from '../api/assessments';
 import { codingRows } from '../api/_coding';
 import { elqRows } from '../api/_elq';
+import { programRows } from '../api/_programs';
 import { dataVersion, remake } from '../api/_snapshot';
 import { placementRows } from '../api/_placements';
 import { primeRows } from '../api/_prime';
@@ -28,6 +29,9 @@ else {
   await remake('coding', codingRows, version);
   // ELQ needs its own tables (db/migrations/032_elq.sql); never hold up the other pages.
   await remake('elq', elqRows, version).catch((error) => console.error('ELQ not made:', error));
+  await remake('programs', programRows, version).catch((error) =>
+    console.error('Programs not made:', error)
+  );
 }
 
 // Each campus with all batches, each program ("B.Tech:") and each batch ("B.Tech:2025"), the

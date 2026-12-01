@@ -5,6 +5,9 @@
 //   GET /api/prime?part=elq[&campus=ID]
 //                                Vertex: PRIME ELQ training (Aptitude, Communication): each
 //                                campus and batch's syllabus, tests, classes, hours and faculty
+//   GET /api/prime?part=programs[&campus=ID]
+//                                Vertex: every campus × program × batch: PRIME coding, ELQ and
+//                                university subjects side by side, and placements
 //   GET /api/prime[?campus=ID]   subjects (tests, assignments, hours), AMCAT, the opt-in
 //                                comparison and PRIME against placements
 //   GET /api/prime?people=slug,… Converge: those students' PRIME subjects (tests released,
@@ -20,6 +23,7 @@ import { currentApp, forApp } from './_app';
 import { CYCLES, SKILLS, codingRowsSnapshot, deliveryReport, narrowStudents } from './_coding';
 import { db } from './_db';
 import { ELQ_SUBJECT, elqRowsSnapshot, narrowElq, withPlanned } from './_elq';
+import { narrowPrograms, programRowsSnapshot } from './_programs';
 import { placementReport, placementRowsSnapshot } from './_placements';
 import {
   HOURS_PER_CREDIT,
@@ -99,6 +103,16 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
     return json(403, { error: 'You do not have access to this campus' });
   }
   const scope = campusId !== null ? [campusId] : viewer.campusIds;
+  // Vertex: programs compared across campuses (api/_programs.ts).
+  if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'programs') {
+    try {
+      const { rows, syncedAt } = await programRowsSnapshot(context);
+      return json(200, { rows: narrowPrograms(rows, viewer, campusId), syncedAt });
+    } catch (error) {
+      console.error('[prime programs]', error);
+      return json(503, { error: 'The program comparison could not be loaded. Try again shortly.' });
+    }
+  }
   // Vertex: PRIME ELQ training (api/_elq.ts).
   if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'elq') {
     try {

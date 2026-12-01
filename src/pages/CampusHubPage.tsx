@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Code2,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   Loader2,
   type LucideIcon,
@@ -30,6 +31,7 @@ import { CampusTiles } from '@/components/insights/CampusTiles';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
 import ElqTab, { type ElqPart } from '@/components/coding-domain/ElqTab';
+import ProgramsView from '@/components/programs/ProgramsView';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
@@ -42,6 +44,7 @@ import {
 } from '@/components/insights/InsightsOverview';
 import { useCampusOverview } from '@/lib/assessments';
 import { useElq } from '@/lib/elq';
+import { usePrograms } from '@/lib/programs';
 import {
   CAMPUS_GROUPS,
   CAMPUS_VIEWS,
@@ -365,6 +368,10 @@ export default function CampusHubPage() {
           <PrimeSection view={view} search={search} campusName={picked?.name} />
         )}
 
+        {view === 'programs' && (
+          <ProgramsSection search={search} campusName={picked?.name} onPick={set} />
+        )}
+
         {view in ELQ_PARTS && (
           <ElqSection
             part={ELQ_PARTS[view]!}
@@ -380,6 +387,7 @@ export default function CampusHubPage() {
 
 const GROUP_ICONS: Record<CampusGroupId, LucideIcon> = {
   overview: LayoutDashboard,
+  programs: Layers,
   academics: GraduationCap,
   prime: Code2,
   placements: BriefcaseBusiness,
@@ -636,6 +644,40 @@ function PrimeSection({
         </>
       )}
       {fetching && !['syllabus', 'amcat', 'elq-amcat', 'cohort', 'readiness'].includes(view) && (
+        <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
+      )}
+    </>
+  );
+}
+
+/** Programs compared across campuses (api/_programs.ts), under the page's filters. */
+function ProgramsSection({
+  search,
+  campusName,
+  onPick,
+}: {
+  search: CampusSearch;
+  campusName?: string;
+  onPick: (patch: Partial<CampusSearch>) => void;
+}) {
+  const query = usePrograms(search.campus);
+  if (query.isPending) return <PageLoader label="Loading programs" variant="cards" />;
+  if (query.error) return <p className="text-sm text-red-600">{query.error.message}</p>;
+  const scope = [campusName ?? 'All Campuses', search.program, search.batch]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <>
+      <ProgramsView
+        rows={query.data.rows}
+        campus={search.campus}
+        program={search.program}
+        batch={search.batch}
+        scope={scope}
+        syncedAt={query.data.syncedAt}
+        onPick={onPick}
+      />
+      {query.isFetching && (
         <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
       )}
     </>

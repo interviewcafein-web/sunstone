@@ -7,6 +7,7 @@ import type { CodingSearch } from '@/lib/codingDomain';
 
 export type CampusViewId =
   | 'overview'
+  | 'programs'
   | 'attendance'
   | 'exam'
   | 'syllabus'
@@ -22,7 +23,7 @@ export type CampusViewId =
   | 'readiness'
   | 'students';
 
-export type CampusGroupId = 'overview' | 'academics' | 'prime' | 'placements';
+export type CampusGroupId = 'overview' | 'programs' | 'academics' | 'prime' | 'placements';
 
 export interface CampusView {
   id: CampusViewId;
@@ -57,6 +58,11 @@ export const PRIME_STREAMS: { id: PrimeStream; label: string; short: string; hin
 export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[] = [
   { id: 'overview', label: 'Overview', hint: 'The 360° view and pain points' },
   {
+    id: 'programs',
+    label: 'Programs',
+    hint: 'B.Tech, BCA, MCA batch by batch: PRIME against university subjects, placement year',
+  },
+  {
     id: 'prime',
     label: 'PRIME',
     hint: 'Coding Domain and ELQ (Aptitude + Communication)',
@@ -67,6 +73,7 @@ export const CAMPUS_GROUPS: { id: CampusGroupId; label: string; hint: string }[]
 
 export const CAMPUS_VIEWS: CampusView[] = [
   { id: 'overview', label: 'Overview', short: 'Overview', group: 'overview' },
+  { id: 'programs', label: 'Programs', short: 'Programs', group: 'programs' },
   // PRIME first: it is what Sunstone delivers. Two programs, each with its own sections.
   {
     id: 'syllabus',
