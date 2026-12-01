@@ -32,6 +32,7 @@ import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
 import ElqTab, { type ElqPart } from '@/components/coding-domain/ElqTab';
 import ProgramsView, { ProgramsAtAGlance } from '@/components/programs/ProgramsView';
+import UniExamsView from '@/components/uniexams/UniExamsView';
 import { CategoryIssues } from '@/components/insights/CategoryIssues';
 import MovementTab from '@/components/coding-domain/MovementTab';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
@@ -46,6 +47,7 @@ import {
 import { useCampusOverview } from '@/lib/assessments';
 import { useElq } from '@/lib/elq';
 import { usePrograms } from '@/lib/programs';
+import { useUniExams } from '@/lib/uniExams';
 import {
   CAMPUS_GROUPS,
   CAMPUS_VIEWS,
@@ -388,6 +390,23 @@ export default function CampusHubPage() {
           <PrimeSection view={view} search={search} campusName={picked?.name} />
         )}
 
+        {view === 'exam' && (
+          <>
+            <UniExamsSection search={search} campusName={picked?.name} onPick={set} />
+            {search.campus && (
+              <>
+                <SubHeading>Exam by Exam at {picked?.name ?? 'this campus'}</SubHeading>
+                <CampusSection
+                  campusId={search.campus}
+                  view="exam"
+                  program={search.program}
+                  batch={search.batch}
+                />
+              </>
+            )}
+          </>
+        )}
+
         {view === 'programs' && (
           <ProgramsSection search={search} campusName={picked?.name} onPick={set} />
         )}
@@ -667,6 +686,34 @@ function PrimeSection({
         <Loader2 className="text-brand-500 size-4 animate-spin" aria-label="Updating" />
       )}
     </>
+  );
+}
+
+/** University internal exams for every campus (api/_uniexams.ts), under the page's filters. */
+function UniExamsSection({
+  search,
+  campusName,
+  onPick,
+}: {
+  search: CampusSearch;
+  campusName?: string;
+  onPick: (patch: Partial<CampusSearch>) => void;
+}) {
+  const query = useUniExams(search.campus);
+  if (query.isPending) return <PageLoader label="Loading university exams" variant="cards" />;
+  if (query.error) return <p className="text-sm text-red-600">{query.error.message}</p>;
+  const scope = [campusName ?? 'All Campuses', search.program, search.batch]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <UniExamsView
+      data={query.data}
+      campus={search.campus}
+      program={search.program}
+      batch={search.batch}
+      scope={scope}
+      onPick={onPick}
+    />
   );
 }
 

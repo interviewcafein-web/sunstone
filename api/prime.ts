@@ -5,6 +5,9 @@
 //   GET /api/prime?part=elq[&campus=ID]
 //                                Vertex: PRIME ELQ training (Aptitude, Communication): each
 //                                campus and batch's syllabus, tests, classes, hours and faculty
+//   GET /api/prime?part=exams[&campus=ID]
+//                                Vertex: university internal exams per campus × program × batch ×
+//                                semester × Mid/End: coverage, average, pass rate, score bands
 //   GET /api/prime?part=programs[&campus=ID]
 //                                Vertex: every campus × program × batch: PRIME coding, ELQ and
 //                                university subjects side by side, and placements
@@ -24,6 +27,7 @@ import { CYCLES, SKILLS, codingRowsSnapshot, deliveryReport, narrowStudents } fr
 import { db } from './_db';
 import { ELQ_SUBJECT, elqRowsSnapshot, narrowElq, withPlanned } from './_elq';
 import { narrowPrograms, programRowsSnapshot } from './_programs';
+import { narrowExams, uniExamsSnapshot } from './_uniexams';
 import { placementReport, placementRowsSnapshot } from './_placements';
 import {
   HOURS_PER_CREDIT,
@@ -103,6 +107,15 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
     return json(403, { error: 'You do not have access to this campus' });
   }
   const scope = campusId !== null ? [campusId] : viewer.campusIds;
+  // Vertex: university internal exams for every campus (api/_uniexams.ts).
+  if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'exams') {
+    try {
+      return json(200, narrowExams(await uniExamsSnapshot(context), viewer, campusId));
+    } catch (error) {
+      console.error('[prime exams]', error);
+      return json(503, { error: 'The university exams could not be loaded. Try again shortly.' });
+    }
+  }
   // Vertex: programs compared across campuses (api/_programs.ts).
   if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'programs') {
     try {

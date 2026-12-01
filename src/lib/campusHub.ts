@@ -110,7 +110,7 @@ export const CAMPUS_VIEWS: CampusView[] = [
     group: 'academics',
     oneCampus: true,
   },
-  { id: 'exam', label: 'University Exams', short: 'Exams', group: 'academics', oneCampus: true },
+  { id: 'exam', label: 'University Exams', short: 'Exams', group: 'academics' },
   {
     id: 'students',
     label: 'Test Results',

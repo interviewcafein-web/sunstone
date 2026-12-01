@@ -10,6 +10,7 @@ import { EVERYONE, campus, campusKey, campuses, metricsByCampus } from '../api/a
 import { codingRows } from '../api/_coding';
 import { elqRows } from '../api/_elq';
 import { programRows } from '../api/_programs';
+import { uniExams } from '../api/_uniexams';
 import { dataVersion, remake } from '../api/_snapshot';
 import { placementRows } from '../api/_placements';
 import { primeRows } from '../api/_prime';
@@ -31,6 +32,9 @@ else {
   await remake('elq', elqRows, version).catch((error) => console.error('ELQ not made:', error));
   await remake('programs', programRows, version).catch((error) =>
     console.error('Programs not made:', error)
+  );
+  await remake('uniexams', uniExams, version).catch((error) =>
+    console.error('University exams not made:', error)
   );
 }
 
