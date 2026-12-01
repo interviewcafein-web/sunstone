@@ -1,11 +1,12 @@
 // The overall view's pain points, by category: for every category (delivery, attendance, coding
 // practice, tests, AMCAT, university exams, placements), which campuses have the issue and why,
-// worst first, with the across-campus findings on top. A campus opens its own detailed view.
+// worst first, with the across-campus findings on top, as cards in one row that scrolls sideways
+// (‹ › and dots). A campus opens its own detailed view.
 //
 // From the 360° numbers per campus (src/lib/insights.ts) and the program rows per campus, program
 // and batch (api/_programs.ts: delivery tracker, timetable, ELQ, exams, placements).
 
-import { useState, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -13,15 +14,17 @@ import {
   Briefcase,
   CalendarCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Code2,
   GraduationCap,
   type LucideIcon,
 } from 'lucide-react';
 
-import { Collapse } from '@/components/motion';
 import { type DimensionId, type GroupStats, type PainPoint, type Severity } from '@/lib/insights';
 import { addRows, measures, stageOf, type ProgramRow } from '@/lib/programs';
+import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 const panel = 'shadow-card bg-surface rounded-2xl border border-slate-200';
@@ -300,16 +303,49 @@ export function CategoryIssues({
   pains: PainPoint[];
   onPick: (campus: string) => void;
 }) {
-  const [open, setOpen] = useState<CategoryId | null>(null);
-  // The last category opened, still shown while its panel closes.
-  const last = useRef<CategoryId | null>(null);
-  if (open) last.current = open;
-  const shown = open ?? last.current;
-  const [all, setAll] = useState(false);
   const issues = campusIssues(groups, rows);
   const total = new Set([...groups.map((group) => group.key), ...rows.map((row) => row.campus)])
     .size;
   const crossCutting = pains.filter((point) => !point.dimension);
+
+  // Every category as a card in one row that scrolls sideways; ‹ › move a card at a time and
+  // the dots show which cards are in view.
+  const track = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ first: 0, count: 1, start: true, end: false });
+  const stepOf = (element: HTMLDivElement) => {
+    const card = element.firstElementChild as HTMLElement | null;
+    return card ? card.offsetWidth + 12 : element.clientWidth;
+  };
+  const measure = useCallback(() => {
+    const element = track.current;
+    if (!element) return;
+    const step = stepOf(element);
+    setView({
+      first: Math.round(element.scrollLeft / step),
+      count: Math.max(1, Math.round((element.clientWidth + 12) / step)),
+      start: element.scrollLeft <= 4,
+      end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 4,
+    });
+  }, []);
+  useEffect(() => {
+    measure();
+    const element = track.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [measure]);
+  const scrollTo = (index: number) => {
+    const element = track.current;
+    if (!element) return;
+    element.scrollTo({
+      left: index * stepOf(element),
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  };
+  const arrow =
+    'bg-surface flex size-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 shadow-sm transition-colors hover:border-brand-300 hover:text-brand-700 disabled:cursor-default disabled:opacity-35 disabled:hover:border-slate-200 disabled:hover:text-slate-600 dark:text-slate-300';
+
   return (
     <section className={cn(panel, 'p-5')}>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -319,8 +355,7 @@ export function CategoryIssues({
             Pain Points by Category
           </h2>
           <p className="text-sm text-slate-500">
-            Which campuses have an issue in each area. Open a category to see the campuses, worst
-            first; click a campus to open it.
+            Which campuses have an issue in each area, worst first; click a campus to open it.
           </p>
         </div>
         <span className="flex items-center gap-3 text-xs text-slate-500">
@@ -329,6 +364,26 @@ export function CategoryIssues({
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-amber-400" /> Watch
+          </span>
+          <span className="ml-1 flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Previous categories"
+              disabled={view.start}
+              onClick={() => scrollTo(Math.max(0, view.first - 1))}
+              className={arrow}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="More categories"
+              disabled={view.end}
+              onClick={() => scrollTo(view.first + 1)}
+              className={arrow}
+            >
+              <ChevronRight className="size-4" aria-hidden />
+            </button>
           </span>
         </span>
       </div>
@@ -344,69 +399,19 @@ export function CategoryIssues({
           ))}
         </div>
       )}
-      {/* One row of categories; a category opens its campuses below it, or See All opens every one. */}
-      <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {CATEGORIES.map((category) => {
-          const list = issues[category.id];
-          const serious = list.some((item) => item.severity === 'high');
-          const on = !all && open === category.id;
-          const Icon = category.icon;
-          return (
-            <button
-              key={category.id}
-              type="button"
-              aria-expanded={on}
-              onClick={() => {
-                setAll(false);
-                setOpen(on ? null : category.id);
-              }}
-              title={category.hint}
-              className={cn(
-                'flex min-w-36 flex-1 shrink-0 flex-col gap-1 rounded-xl border p-3 text-left transition-colors',
-                on
-                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                  : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40'
-              )}
-            >
-              <span className="flex items-center gap-1.5 text-sm font-bold">
-                <Icon className="text-brand-700 dark:text-brand-300 size-4" aria-hidden />
-                {category.label}
-              </span>
-              <span
-                className={cn(
-                  'text-xs font-semibold',
-                  !list.length
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : serious
-                      ? 'text-red-600 dark:text-red-300'
-                      : 'text-amber-600 dark:text-amber-300'
-                )}
-              >
-                {list.length ? `${list.length} of ${total} campuses` : 'On track'}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-2 flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            setAll((value) => !value);
-            setOpen(null);
-          }}
-          className="text-brand-700 text-xs font-semibold hover:underline"
-        >
-          {all ? 'Close All' : 'See All Categories'}
-        </button>
-      </div>
-      {/* #14 The chosen category opens below with a height animation, its cards cascading in;
-          while it closes it keeps showing the last category. */}
-      <Collapse open={all || open !== null}>
-        <div className={cn('cascade grid gap-3 pt-3', all && 'md:grid-cols-2 xl:grid-cols-3')}>
-          {CATEGORIES.filter((category) => all || category.id === shown).map((category) => (
+      <div
+        ref={track}
+        onScroll={measure}
+        role="region"
+        aria-label="Pain point categories"
+        className="cascade scrollbar-none -mx-1 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-1"
+      >
+        {CATEGORIES.map((category) => (
+          <div
+            key={category.id}
+            className="w-[85%] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
+          >
             <CategoryCard
-              key={category.id}
               category={category}
               campuses={issues[category.id]}
               total={total}
@@ -414,11 +419,28 @@ export function CategoryIssues({
                 (point) => point.dimension && point.dimension === category.dimension
               )}
               onPick={onPick}
-              expanded={!all}
             />
-          ))}
-        </div>
-      </Collapse>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
+        {CATEGORIES.map((category, index) => {
+          const inView = index >= view.first && index < view.first + view.count;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              tabIndex={-1}
+              title={category.label}
+              onClick={() => scrollTo(Math.min(index, CATEGORIES.length - view.count))}
+              className={cn(
+                'h-1.5 rounded-full transition-all duration-300',
+                inView ? 'bg-brand-600 w-5' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+              )}
+            />
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -429,22 +451,19 @@ function CategoryCard({
   total,
   overall,
   onPick,
-  expanded = false,
 }: {
   category: CategoryInfo;
   campuses: CampusIssue[];
   total: number;
   overall: PainPoint[];
   onPick: (campus: string) => void;
-  /** The one category open: every campus, in columns. */
-  expanded?: boolean;
 }) {
-  const [all, setAll] = useState(expanded);
+  const [all, setAll] = useState(false);
   const shown = all ? campuses : campuses.slice(0, 4);
   const Icon = category.icon;
   const serious = campuses.filter((item) => item.severity === 'high').length;
   return (
-    <div className="flex flex-col rounded-xl border border-slate-200 p-4">
+    <div className="bg-surface flex flex-col rounded-xl border border-slate-200 p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 font-bold">
@@ -477,7 +496,7 @@ function CategoryCard({
           No campus needs attention here.
         </p>
       ) : (
-        <ul className={cn('mt-3 gap-x-6 gap-y-2', expanded ? 'grid md:grid-cols-2' : 'space-y-2')}>
+        <ul className="mt-3 space-y-2">
           {shown.map((item) => (
             <li key={item.campus}>
               <button
@@ -500,7 +519,7 @@ function CategoryCard({
           ))}
         </ul>
       )}
-      {campuses.length > 4 && !expanded && (
+      {campuses.length > 4 && (
         <button
           type="button"
           onClick={() => setAll((value) => !value)}
