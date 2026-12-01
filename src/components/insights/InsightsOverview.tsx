@@ -120,6 +120,7 @@ export function InsightsBody({
   insight,
   pains: painsInstead,
   afterPains,
+  afterComparison,
   showMap,
   logos,
   onPick,
@@ -132,12 +133,13 @@ export function InsightsBody({
   onPick: (key: string) => void;
   /** Right after the pain points (one campus: its LMS figures and journey). */
   afterPains?: ReactNode;
+  /** Right after the comparison (every campus: the campus cards). */
+  afterComparison?: ReactNode;
   /** The engagement map; thousands of dots across every campus say little. */
   showMap: boolean;
 }) {
   const { scope, scoped, pains, scopeName, benchmark, groups, byCampus } = insight;
-  // The comparison is always open. Every campus: at the top, right under the five fronts; a
-  // campus's batches: after its pain points and figures.
+  // The comparison is always open, after the pain points, programs and tests.
   const comparison = groups.length > 1 && (
     <ComparisonHeatmap
       groups={groups}
@@ -159,13 +161,13 @@ export function InsightsBody({
         ))}
       </div>
 
-      {byCampus && comparison}
-
       {painsInstead ?? <PainPoints points={pains} scope={scopeName} columns={2} />}
 
       {afterPains}
 
-      {!byCampus && comparison}
+      {comparison}
+
+      {afterComparison}
 
       {showMap && <EngagementScatter rows={scoped} />}
 

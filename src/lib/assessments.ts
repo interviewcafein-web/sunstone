@@ -109,6 +109,14 @@ export interface CampusOverview {
   attendance_weeks: number[];
   /** Average test score % by week of release, last ten weeks. */
   test_weeks: number[];
+  /** The same tests by LMS category (older saved copies have none). */
+  categories?: {
+    category: string;
+    tests: number;
+    submissions: number;
+    expected: number;
+    avg_pct: number | null;
+  }[];
 }
 
 /** A test as one campus sees it (its section copies merged). */

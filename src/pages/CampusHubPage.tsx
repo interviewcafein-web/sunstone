@@ -28,6 +28,7 @@ import {
 
 import { CampusSection } from '@/pages/AssessmentsPage';
 import { CampusTiles } from '@/components/insights/CampusTiles';
+import { TestsOverview } from '@/components/insights/TestsOverview';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
 import DeliveryTab from '@/components/coding-domain/DeliveryTab';
 import ElqTab, { type ElqPart } from '@/components/coding-domain/ElqTab';
@@ -345,6 +346,10 @@ export default function CampusHubPage() {
                       onCampus={(id) => set({ campus: id })}
                       onOpen={() => set({ view: 'mock', test: undefined })}
                     />
+                    <TestsOverview
+                      campuses={campuses.filter((campus) => campus.id === search.campus)}
+                      onOpen={() => set({ view: 'practice', test: undefined })}
+                    />
                     <CampusSection
                       campusId={search.campus}
                       view="overview"
@@ -368,14 +373,23 @@ export default function CampusHubPage() {
                       onCampus={(id) => set({ campus: id })}
                       onOpen={() => set({ view: 'mock', test: undefined })}
                     />
-                    <CampusTiles
-                      first={3}
-                      title="Campuses"
+                    <TestsOverview
                       campuses={campuses}
-                      groups={insight.groups}
-                      onPick={(id) => set({ campus: id })}
+                      onCampus={(id) => set({ campus: id })}
+                      onOpen={() => set({ view: 'practice', test: undefined })}
                     />
                   </>
+                )
+              }
+              afterComparison={
+                search.campus ? undefined : (
+                  <CampusTiles
+                    first={3}
+                    title="Campuses"
+                    campuses={campuses}
+                    groups={insight.groups}
+                    onPick={(id) => set({ campus: id })}
+                  />
                 )
               }
             />

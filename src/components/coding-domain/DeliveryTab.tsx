@@ -154,7 +154,13 @@ export default function DeliveryTab({ data, search, setSearch, scope }: TabProps
         {sectionSelect}
       </div>
       <Summary sections={sections} />
-      <SectionsTable sections={sections} campusName={campusName} scope={scope} />
+      <SectionsTable
+        sections={sections}
+        topics={delivery.topics}
+        taught={taught}
+        campusName={campusName}
+        scope={scope}
+      />
       <Topics
         sections={sections}
         topics={delivery.topics}
@@ -280,10 +286,14 @@ const verification = (row: { verified: number; pending: number; rejected: number
 
 function SectionsTable({
   sections,
+  topics,
+  taught,
   campusName,
   scope,
 }: {
   sections: DeliverySection[];
+  topics: SyllabusTopic[];
+  taught: DeliveryTopicRow[];
   campusName: (code: string) => string;
   scope: string;
 }) {
@@ -381,7 +391,7 @@ function SectionsTable({
       <Title
         icon={Layers}
         title="College × Program × Batch × Section"
-        description="Target hours against classes verified, waiting for verification and rejected, college by college and section by section."
+        description="Target hours against classes verified, waiting for verification and rejected, college by college and section by section. Open a section for the topics it has covered."
         aside={
           <ExportButtons
             name={`prime-coding-delivery-sections-${scope}`}
@@ -411,6 +421,7 @@ function SectionsTable({
             groups={groups}
             colSpan={10}
             rowKey={sectionKey}
+            students={(row) => <SectionTopics row={row} topics={topics} taught={taught} />}
             label={(row) => (
               <>
                 {cohortLabel(row.program, row.batch_year)}
@@ -464,6 +475,177 @@ function SectionsTable({
     </section>
   );
 }
+
+/**
+ * Inside an opened section: its syllabus topics in order, each covered, under way, waiting for
+ * verification or not started, with subtopics, classes and hours; then classes logged against
+ * topics outside its syllabus.
+ */
+function SectionTopics({
+  row,
+  topics,
+  taught,
+}: {
+  row: DeliverySection;
+  topics: SyllabusTopic[];
+  taught: DeliveryTopicRow[];
+}) {
+  const key = sectionKey(row);
+  const mine = useMemo(() => {
+    const seen = new Set<string>();
+    return topics
+      .filter(
+        (topic) => topic.program === row.program && topic.batch_years.includes(row.batch_year)
+      )
+      .filter((topic) => {
+        const id = `${topic.curriculum}|${topic.topic}`;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .sort((a, b) => a.curriculum.localeCompare(b.curriculum) || a.topic_order - b.topic_order);
+  }, [topics, row.program, row.batch_year]);
+  const logged = useMemo(() => taught.filter((item) => sectionKey(item) === key), [taught, key]);
+  const found = new Map(logged.map((item) => [`${item.curriculum}|${item.topic}`, item]));
+  const items = mine.map((topic) => {
+    const hit = found.get(`${topic.curriculum}|${topic.topic}`);
+    const covered = Math.min(hit?.subtopics ?? 0, topic.subtopics);
+    const status: TopicStatus = !hit
+      ? 'none'
+      : hit.verified > 0 && (!topic.subtopics || covered >= topic.subtopics)
+        ? 'done'
+        : hit.verified > 0
+          ? 'going'
+          : hit.pending > 0
+            ? 'waiting'
+            : 'none';
+    return { topic, hit, covered, status };
+  });
+  const inSyllabus = new Set(mine.map((topic) => `${topic.curriculum}|${topic.topic}`));
+  const others = logged.filter((item) => !inSyllabus.has(`${item.curriculum}|${item.topic}`));
+  const count = (status: TopicStatus) => items.filter((item) => item.status === status).length;
+  const subtopics = items.reduce((sum, item) => sum + item.topic.subtopics, 0);
+  const covered = items.reduce((sum, item) => sum + item.covered, 0);
+  const [filter, setFilter] = useState<'all' | TopicStatus>('all');
+  const shown = filter === 'all' ? items : items.filter((item) => item.status === filter);
+  const curricula = new Set(mine.map((topic) => topic.curriculum));
+
+  if (!mine.length && !logged.length)
+    return (
+      <p className="text-sm text-slate-500">
+        No syllabus or classes in the tracker for this section yet.
+      </p>
+    );
+  return (
+    <div className="space-y-3 text-left">
+      {mine.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Topics Covered: {count('done') + count('going')} of {items.length}
+            </span>
+            <span>
+              Subtopics {covered} of {subtopics} ({pct(covered, subtopics) ?? 0}%)
+            </span>
+            {curricula.size > 0 && (
+              <span className="text-slate-400">Curriculum: {[...curricula].join(', ')}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', 'done', 'going', 'waiting', 'none'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setFilter(id)}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                  filter === id
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'bg-surface border-slate-200 text-slate-600 dark:text-slate-300'
+                )}
+              >
+                {id !== 'all' && (
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full"
+                    style={{ background: TOPIC_STATUS[id].color }}
+                  />
+                )}
+                {id === 'all' ? `All ${items.length}` : `${TOPIC_STATUS[id].label} ${count(id)}`}
+              </button>
+            ))}
+          </div>
+          <ol className="grid gap-1.5 md:grid-cols-2">
+            {shown.map(({ topic, hit, covered: done, status }) => (
+              <li
+                key={`${topic.curriculum}|${topic.topic}`}
+                className="bg-surface flex items-start gap-2.5 rounded-lg px-2.5 py-2 ring-1 ring-slate-200 dark:ring-slate-700"
+              >
+                <span
+                  aria-hidden
+                  className="mt-1 size-2.5 shrink-0 rounded-full"
+                  style={{ background: TOPIC_STATUS[status].color }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
+                    <span className="mr-1.5 text-xs text-slate-400 tabular-nums">
+                      {topic.topic_order}.
+                    </span>
+                    {topic.topic}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-500">
+                    {TOPIC_STATUS[status].label}
+                    {topic.subtopics > 0 && ` · ${done}/${topic.subtopics} subtopics`}
+                    {hit && hit.verified > 0 && ` · ${hit.verified} classes, ${hours(hit.hours)} h`}
+                    {hit && hit.pending > 0 && ` · ${hit.pending} waiting`}
+                    {hit && hit.rejected > 0 && ` · ${hit.rejected} rejected`}
+                  </span>
+                </span>
+                {topic.subtopics > 0 && (
+                  <span className="w-14 shrink-0 pt-1.5">
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${pct(done, topic.subtopics) ?? 0}%`,
+                          background: TOPIC_STATUS[status].color,
+                        }}
+                      />
+                    </span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          {!shown.length && <p className="text-xs text-slate-500">No topics here.</p>}
+        </>
+      )}
+      {others.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Also Taught (outside this batch&rsquo;s syllabus)
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {others
+              .map(
+                (item) =>
+                  `${item.topic} (${item.verified} classes${item.pending ? `, ${item.pending} waiting` : ''})`
+              )
+              .join(' · ')}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type TopicStatus = 'done' | 'going' | 'waiting' | 'none';
+const TOPIC_STATUS: Record<TopicStatus, { label: string; color: string }> = {
+  done: { label: 'Covered', color: GREEN },
+  going: { label: 'In Progress', color: AMBER },
+  waiting: { label: 'Waiting for Verification', color: '#60a5fa' },
+  none: { label: 'Not Started', color: '#cbd5e1' },
+};
 
 // --- Topics ---------------------------------------------------------------------------------
 

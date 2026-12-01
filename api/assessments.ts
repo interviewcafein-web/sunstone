@@ -123,6 +123,26 @@ export async function campuses(viewer: Viewer) {
      order by tests desc, c.campus`,
     [viewer.campusIds]
   );
+  // The same tests split by LMS category (assignments, tests, MCQs, mock tests), per campus.
+  const categoriesQuery = db().query(
+    `with roster as (
+       select lms_user_id, campus_id from students
+       where on_platform and campus_id is not null and ${NOT_LEFT_OUT()}
+         and ($1::int[] is null or campus_id = any($1::int[]))),
+     sec as (select ss.section_id, r.lms_user_id, r.campus_id from lms_section_students ss join roster r using (lms_user_id)),
+     done as (select * from lms_test_releases where visible and release_at <= ${NOW}),
+     eligible as (
+       select distinct d.test_id, sec.lms_user_id, sec.campus_id from done d join sec using (section_id))
+     select e.campus_id, coalesce(t.category, 'test') as category,
+       count(distinct lower(trim(t.name)) || '|' || coalesce(t.max_marks::text, ''))::int as tests,
+       count(*) filter (where tr.submitted)::int as submissions,
+       count(*)::int as expected,
+       round(avg(${scorePct('tr', 't')}) filter (where tr.submitted))::int as avg_pct
+     from eligible e join lms_tests t on t.id = e.test_id
+     left join lms_test_results tr on tr.test_id = e.test_id and tr.lms_user_id = e.lms_user_id
+     group by 1, 2`,
+    [viewer.campusIds]
+  );
   // Weekly trends per campus over the last ten weeks: attendance, and the average score on
   // tests released that week.
   const attendanceWeeksQuery = db().query(
@@ -149,10 +169,11 @@ export async function campuses(viewer: Viewer) {
      group by campus_id, week order by week`,
     [viewer.campusIds]
   );
-  const [rows, attendanceWeeks, testWeeks, synced] = await together([
+  const [rows, attendanceWeeks, testWeeks, categories, synced] = await together([
     rowsQuery,
     attendanceWeeksQuery,
     testWeeksQuery,
+    categoriesQuery,
     lastSyncQuery(),
   ]);
   const syncedAt = syncedAtOf(synced);
@@ -163,6 +184,15 @@ export async function campuses(viewer: Viewer) {
       ...campus,
       attendance_weeks: series(attendanceWeeks, campus.id),
       test_weeks: series(testWeeks, campus.id),
+      categories: categories
+        .filter((row) => row.campus_id === campus.id)
+        .map((row) => ({
+          category: String(row.category),
+          tests: Number(row.tests),
+          submissions: Number(row.submissions),
+          expected: Number(row.expected),
+          avg_pct: row.avg_pct == null ? null : Number(row.avg_pct),
+        })),
     })),
     syncedAt,
   };
