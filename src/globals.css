@@ -252,6 +252,36 @@
   }
 }
 
+/* Home banner: big soft lights drifting slowly behind the greeting. */
+@keyframes aurora {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(40px, 24px) scale(1.12);
+  }
+  66% {
+    transform: translate(-30px, 16px) scale(0.94);
+  }
+}
+
+@utility aurora-orb {
+  animation: aurora 18s var(--ease-in-out-motion) infinite;
+}
+
+/* A ring of warm colours turning slowly (the most active students, the viewer's photo). */
+@keyframes ring-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@utility story-ring {
+  background: conic-gradient(from 0deg, #fbbf24, #f97316, #d946ef, #6366f1, #fbbf24);
+  animation: ring-turn 6s linear infinite;
+}
+
 /* Modal backdrops fade in under the dialog. */
 @utility backdrop-in {
   animation: fade-in 200ms ease-out both;
@@ -578,6 +608,8 @@ html.splash-gone .rise-stagger > * {
   .pop-in,
   .backdrop-in,
   .photo-fade,
+  .aurora-orb,
+  .story-ring,
   [data-reveal],
   .animate-rise,
   .rise-stagger > *,
