@@ -4,6 +4,7 @@
 
 import { useMemo } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
+import { m } from 'motion/react';
 import {
   BookOpenCheck,
   BriefcaseBusiness,
@@ -18,7 +19,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { ActivePill, BlurText, CountUp } from '@/components/motion';
+import { BlurText, CountUp } from '@/components/motion';
+import { SPRING } from '@/lib/motion';
 import { Avatar } from '@/components/common/Avatar';
 import { StudentPhoto } from '@/components/common/StudentPhoto';
 import { Feed } from '@/components/home/Feed';
@@ -38,9 +40,6 @@ const greeting = () => {
   return hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 };
 
-const today = () =>
-  new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-
 const TABS: { id: string; label: string; kind?: string; exclude?: string }[] = [
   { id: 'all', label: 'For You', exclude: 'week,practice,exam' },
   { id: 'code', label: 'Code', kind: 'coding,github' },
@@ -50,18 +49,13 @@ const TABS: { id: string; label: string; kind?: string; exclude?: string }[] = [
   { id: 'exams', label: 'Exams', kind: 'exams' },
 ];
 
-/** The week in numbers, each with its own colour (icon chip, glow and bar). */
-const WEEK: {
-  category: TimelineCategory;
-  label: string;
-  icon: LucideIcon;
-  color: string;
-}[] = [
-  { category: 'coding', label: 'Coding Submissions', icon: Code2, color: '#f59e0b' },
-  { category: 'github', label: 'GitHub Commits', icon: GitBranch, color: '#a78bfa' },
-  { category: 'tests', label: 'PRIME Tests Taken', icon: BookOpenCheck, color: '#38bdf8' },
-  { category: 'offers', label: 'Offers', icon: BriefcaseBusiness, color: '#34d399' },
-  { category: 'exams', label: 'Exam Results', icon: GraduationCap, color: '#f472b6' },
+/** The week in numbers, each with its own colour (icon chip and the bar under it). */
+const WEEK: { category: TimelineCategory; label: string; icon: LucideIcon; color: string }[] = [
+  { category: 'coding', label: 'Coding', icon: Code2, color: '#f59e0b' },
+  { category: 'github', label: 'GitHub', icon: GitBranch, color: '#8b5cf6' },
+  { category: 'tests', label: 'PRIME Tests', icon: BookOpenCheck, color: '#0ea5e9' },
+  { category: 'offers', label: 'Offers', icon: BriefcaseBusiness, color: '#10b981' },
+  { category: 'exams', label: 'Exam Results', icon: GraduationCap, color: '#ec4899' },
 ];
 
 export default function HomePage() {
@@ -76,7 +70,7 @@ export default function HomePage() {
   const tab = TABS.find((item) => item.id === search.tab) ?? TABS[0];
   const filters = { ...scope, kind: tab.kind, exclude: tab.exclude };
 
-  // The first page of "For You" also carries the week's numbers for the banner.
+  // The first page of "For You" also carries the week's numbers for the left column.
   const pulse = useTimeline({ ...scope, exclude: 'week' });
   const highlights = pulse.data?.pages[0]?.highlights;
   useTour('home', Boolean(pulse.data));
@@ -105,107 +99,124 @@ export default function HomePage() {
     .join(' · ');
 
   return (
-    <div className="space-y-5">
-      {/* The banner: greeting, who is viewing, the scope, and the week in numbers. */}
-      <section className="from-brand-700 via-brand-800 to-brand-900 relative isolate overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-[0_24px_60px_-24px_rgb(16_38_70/0.7)] sm:p-7">
-        {/* Slow drifting lights and a faint grid behind everything. */}
-        <span aria-hidden className="grid-lines pointer-events-none absolute inset-0 -z-10" />
-        <span
-          aria-hidden
-          className="aurora-orb pointer-events-none absolute -top-24 -right-16 -z-10 size-80 rounded-full bg-amber-400/30 blur-3xl"
-        />
-        <span
-          aria-hidden
-          className="aurora-orb pointer-events-none absolute -bottom-32 left-1/4 -z-10 size-96 rounded-full bg-sky-400/25 blur-3xl [animation-delay:-6s] [animation-duration:22s]"
-        />
-        <span
-          aria-hidden
-          className="aurora-orb pointer-events-none absolute top-6 left-[-6rem] -z-10 size-72 rounded-full bg-fuchsia-500/20 blur-3xl [animation-delay:-11s] [animation-duration:26s]"
-        />
-
-        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="relative shrink-0">
-              <span
-                aria-hidden
-                className="story-ring absolute -inset-[3px] rounded-full opacity-90"
-              />
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[250px_minmax(0,1fr)_340px]">
+      {/* Left: who is viewing, the scope, and the week in numbers. */}
+      <aside className="space-y-4 lg:col-span-2 xl:sticky xl:top-24 xl:col-span-1">
+        <section className="bg-surface overflow-hidden rounded-2xl border border-slate-200">
+          {/* A small banner with slowly drifting lights over a faint grid. */}
+          <div className="from-brand-700 via-brand-800 to-brand-900 relative isolate h-16 overflow-hidden bg-gradient-to-br">
+            <span aria-hidden className="grid-lines pointer-events-none absolute inset-0 -z-10" />
+            <span
+              aria-hidden
+              className="aurora-orb absolute -top-8 right-2 -z-10 size-24 rounded-full bg-amber-400/35 blur-2xl"
+            />
+            <span
+              aria-hidden
+              className="aurora-orb absolute -bottom-10 left-6 -z-10 size-24 rounded-full bg-sky-400/30 blur-2xl [animation-delay:-7s] [animation-duration:22s]"
+            />
+          </div>
+          <div className="relative -mt-8 px-4 pb-4">
+            {/* The photo in a slowly turning ring of colour. */}
+            <span className="relative inline-block">
+              <span aria-hidden className="story-ring absolute -inset-[3px] rounded-full" />
               {user?.picture ? (
                 <img
                   src={user.picture}
                   alt=""
-                  className="border-brand-800 relative size-16 rounded-full border-4 object-cover sm:size-[4.5rem]"
+                  className="border-surface relative size-16 rounded-full border-4 object-cover"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <Avatar
-                  name={name}
-                  className="border-brand-800 relative size-16 border-4 text-lg sm:size-[4.5rem]"
-                />
+                <Avatar name={name} className="border-surface relative size-16 border-4 text-lg" />
               )}
             </span>
-            <div className="min-w-0">
-              <p className="text-brand-200 blur-sub text-[11px] font-semibold tracking-[0.18em] uppercase">
-                {today()}
-              </p>
-              <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                <BlurText text={`${greeting()}, ${name.split(' ')[0]}`} />
-              </h1>
-              <p className="text-brand-100 blur-sub mt-1 text-sm">
-                <span className="relative mr-2 inline-flex size-2 align-middle">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
-                </span>
-                What students are doing · {scopeLine}
-              </p>
-              <p className="text-brand-200 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span>{user?.designation ?? (user ? ROLE_LABELS[user.role] : '')}</span>
-                <span className="flex items-center gap-1">
-                  <Building2 className="size-3.5" aria-hidden />
-                  {user?.campuses?.length
-                    ? user.campuses.map((campus) => campus.name).join(', ')
-                    : 'Every campus'}
-                </span>
-              </p>
-            </div>
+            <p className="mt-1.5 truncate text-lg font-extrabold text-slate-900">{name}</p>
+            <p className="truncate text-sm text-slate-500">
+              {user?.designation ?? (user ? ROLE_LABELS[user.role] : '')}
+            </p>
+            <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
+              <Building2 className="size-3.5 shrink-0" aria-hidden />
+              {user?.campuses?.length
+                ? user.campuses.map((campus) => campus.name).join(', ')
+                : 'Every campus'}
+            </p>
           </div>
+        </section>
 
-          <div
-            className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-3 lg:min-w-[30rem]"
-            data-tour="home-scope"
-          >
-            {options.campuses.length > 1 && (
-              <Picker
-                label="Campus"
-                className="col-span-2 sm:col-span-1"
-                value={search.campus}
-                all="All Campuses"
-                options={options.campuses}
-                onChange={(campus) => set({ campus, course: undefined, batch: undefined })}
-              />
-            )}
+        <section
+          className="bg-surface space-y-2.5 rounded-2xl border border-slate-200 p-4"
+          data-tour="home-scope"
+        >
+          <p className="text-xs font-bold tracking-[0.14em] text-slate-500 uppercase">In View</p>
+          {options.campuses.length > 1 && (
             <Picker
-              label="Course"
-              value={search.course}
-              all="All Courses"
-              options={options.courses}
-              onChange={(course) => set({ course, batch: undefined })}
+              label="Campus"
+              value={search.campus}
+              all="All Campuses"
+              options={options.campuses}
+              onChange={(campus) => set({ campus, course: undefined, batch: undefined })}
             />
-            <Picker
-              label="Batch"
-              value={search.batch}
-              all="All Batches"
-              options={options.batches}
-              onChange={(batch) => set({ batch })}
-            />
-          </div>
-        </div>
+          )}
+          <Picker
+            label="Course"
+            value={search.course}
+            all="All Courses"
+            options={options.courses}
+            onChange={(course) => set({ course, batch: undefined })}
+          />
+          <Picker
+            label="Batch"
+            value={search.batch}
+            all="All Batches"
+            options={options.batches}
+            onChange={(batch) => set({ batch })}
+          />
+        </section>
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <p className="text-brand-200 text-xs font-bold tracking-[0.16em] uppercase">
+        <section className="bg-surface hidden rounded-2xl border border-slate-200 p-4 xl:block">
+          <p className="text-xs font-bold tracking-[0.14em] text-slate-500 uppercase">
             Last 7 Days
           </p>
-          <p className="text-brand-200 flex items-center gap-1.5 text-xs">
+          <ul className="cascade mt-2 space-y-3">
+            {WEEK.map(({ category, label, icon: Icon, color }) => {
+              const item = highlights?.recent.find((entry) => entry.category === category);
+              const share =
+                item && highlights?.students
+                  ? Math.min(100, Math.round((100 * item.students) / highlights.students))
+                  : null;
+              return (
+                <li key={category} className="group flex items-center gap-2.5 text-sm">
+                  <span
+                    className="grid size-8 shrink-0 place-items-center rounded-full transition-transform duration-200 group-hover:scale-110"
+                    style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-slate-800">
+                      {item ? <CountUp value={item.total} /> : '—'}{' '}
+                      <span className="font-normal text-slate-500">{label}</span>
+                    </span>
+                    {item && (
+                      <span className="block text-xs text-slate-500">
+                        {item.students.toLocaleString('en-IN')}{' '}
+                        {item.students === 1 ? 'student' : 'students'}
+                        {share != null && ` · ${share}%`}
+                      </span>
+                    )}
+                    {/* The share of students in view who did this, filling in. */}
+                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <span
+                        className="bar-fill block h-full rounded-full"
+                        style={{ width: `${share ?? 0}%`, background: color }}
+                      />
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
             <Users className="size-3.5" aria-hidden />
             {highlights ? (
               <>
@@ -214,114 +225,79 @@ export default function HomePage() {
             ) : (
               '…'
             )}
-          </p>
-        </div>
-        <ul className="rise-stagger mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          {WEEK.map(({ category, label, icon: Icon, color }) => {
-            const item = highlights?.recent.find((entry) => entry.category === category);
-            const share =
-              item && highlights?.students
-                ? Math.min(100, Math.round((100 * item.students) / highlights.students))
-                : null;
-            return (
-              <li
-                key={category}
-                className="group relative overflow-hidden rounded-2xl border border-white/12 last:col-span-2 sm:last:col-span-1 bg-white/[0.07] p-3.5 backdrop-blur-sm transition-[transform,background-color,border-color] duration-200 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.11]"
-              >
-                {/* A soft glow in the tile's colour, brighter on hover. */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -top-10 -right-10 size-28 rounded-full opacity-30 blur-2xl transition-opacity duration-300 group-hover:opacity-60"
-                  style={{ background: color }}
-                />
-                <span
-                  className="relative grid size-9 place-items-center rounded-xl"
-                  style={{ background: `color-mix(in srgb, ${color} 24%, transparent)`, color }}
-                >
-                  <Icon className="size-4.5" aria-hidden />
-                </span>
-                <p className="relative mt-2.5 text-2xl font-extrabold tracking-tight">
-                  {item ? <CountUp value={item.total} /> : '—'}
-                </p>
-                <p className="text-brand-100 relative text-xs font-medium">{label}</p>
-                <span className="relative mt-2.5 block h-1 overflow-hidden rounded-full bg-white/10">
-                  <span
-                    className="bar-fill block h-full rounded-full"
-                    style={{ width: `${share ?? 0}%`, background: color }}
-                  />
-                </span>
-                <p className="text-brand-200 relative mt-1 text-[11px]">
-                  {item
-                    ? `${item.students.toLocaleString('en-IN')} ${item.students === 1 ? 'student' : 'students'}${share != null ? ` · ${share}%` : ''}`
-                    : 'No activity yet'}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        {/* The feed. */}
-        <section className="shadow-card bg-surface min-w-0 rounded-2xl border border-slate-200">
-          <header className="bg-surface/85 sticky top-16 z-20 rounded-t-2xl border-b border-slate-200 backdrop-blur-md">
-            <div className="flex items-center justify-between gap-3 px-4 pt-3">
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-                Activity Feed
-                <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                  <span className="relative flex size-1.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:hidden" />
-                    <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-                  </span>
-                  Live
-                </span>
-              </h2>
-              <Link
-                to="/students"
-                search={scope}
-                className="text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-900/30 inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-              >
-                <Sparkles className="size-3.5" aria-hidden />
-                Leaderboard
-              </Link>
-            </div>
-            <nav aria-label="Feed" className="scrollbar-none mt-1 flex overflow-x-auto px-2 pb-2">
-              {TABS.map((item) => {
-                const on = item.id === tab.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => set({ tab: item.id === 'all' ? undefined : item.id })}
-                    className={cn(
-                      'relative isolate min-w-20 flex-1 shrink-0 rounded-full px-3 py-2 text-sm font-semibold transition-colors',
-                      on ? 'text-white' : 'text-slate-500 hover:text-slate-800'
-                    )}
-                  >
-                    {/* #16 The pill slides to the tab chosen. */}
-                    {on && <ActivePill id="home-feed-tab" className="bg-brand-700 shadow-sm" />}
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </header>
-          {tab.id === 'all' && <ActiveRow students={highlights?.top ?? []} />}
-          <div data-tour="home-feed">
-            <Feed
-              key={JSON.stringify(filters)}
-              filters={filters}
-              empty="Nothing here yet for this campus, course and batch. Try another tab or widen the filters."
-            />
           </div>
         </section>
+      </aside>
 
-        {/* What is trending. */}
-        <aside className="lg:sticky lg:top-24">
-          <Trending filters={scope} />
-        </aside>
-      </div>
+      {/* Middle: the feed. */}
+      <section className="bg-surface min-w-0 rounded-2xl border border-slate-200">
+        <header className="bg-surface/85 sticky top-16 z-20 rounded-t-2xl border-b border-slate-200 backdrop-blur-md">
+          <div className="flex items-end justify-between gap-3 px-4 pt-3">
+            <div className="min-w-0">
+              <h1 className="text-xl font-extrabold text-slate-900">
+                <BlurText text={`${greeting()}, ${name.split(' ')[0]}`} />
+              </h1>
+              <p className="blur-sub truncate text-xs text-slate-500">
+                <span className="relative mr-1.5 inline-flex size-1.5 align-middle">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:hidden" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                </span>
+                What students are doing · {scopeLine}
+              </p>
+            </div>
+            <Link
+              to="/students"
+              search={scope}
+              className="text-brand-700 dark:text-brand-300 mb-1 inline-flex shrink-0 items-center gap-1 text-xs font-semibold hover:underline"
+            >
+              <Sparkles className="size-3.5" aria-hidden />
+              Leaderboard
+            </Link>
+          </div>
+          <nav aria-label="Feed" className="scrollbar-none mt-1 flex overflow-x-auto">
+            {TABS.map((item) => {
+              const on = item.id === tab.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set({ tab: item.id === 'all' ? undefined : item.id })}
+                  className={cn(
+                    'relative min-w-20 flex-1 shrink-0 px-3 py-3 text-sm font-semibold transition-colors hover:bg-slate-50',
+                    on ? 'text-slate-900' : 'text-slate-500'
+                  )}
+                >
+                  {item.label}
+                  {on && (
+                    // #16 The underline slides to the tab chosen.
+                    <span className="absolute inset-x-0 bottom-0 flex justify-center">
+                      <m.span
+                        layoutId="home-feed-tab"
+                        transition={SPRING}
+                        className="bg-brand-600 block h-1 w-12 rounded-full"
+                      />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </header>
+        {tab.id === 'all' && <ActiveRow students={highlights?.top ?? []} />}
+        <div data-tour="home-feed">
+          <Feed
+            key={JSON.stringify(filters)}
+            filters={filters}
+            empty="Nothing here yet for this campus, course and batch. Try another tab or widen the filters."
+          />
+        </div>
+      </section>
+
+      {/* Right: what is trending. */}
+      <aside>
+        <Trending filters={scope} />
+      </aside>
     </div>
   );
 }
@@ -329,27 +305,25 @@ export default function HomePage() {
 /** A labelled dropdown whose text never runs into its arrow. */
 function Picker({
   label,
-  className,
   value,
   all,
   options,
   onChange,
 }: {
   label: string;
-  className?: string;
   value?: string;
   all: string;
   options: string[];
   onChange: (value: string | undefined) => void;
 }) {
   return (
-    <label className={cn('block min-w-0', className)}>
-      <span className="mb-1 block text-[11px] font-medium text-white/70">{label}</span>
+    <label className="block">
+      <span className="sr-only">{label}</span>
       <span className="relative block">
         <select
           value={value ?? ''}
           onChange={(event) => onChange(event.target.value || undefined)}
-          className="w-full appearance-none truncate rounded-xl border border-white/20 bg-white/10 py-2.5 pr-9 pl-3 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white [&>option]:text-slate-900"
+          className="bg-surface focus-visible:border-brand-500 w-full appearance-none truncate rounded-xl border border-slate-200 py-2 pr-9 pl-3 text-sm font-medium text-slate-800"
         >
           <option value="">{all}</option>
           {options.map((option) => (
@@ -357,7 +331,7 @@ function Picker({
           ))}
         </select>
         <ChevronDown
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-white/70"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
           aria-hidden
         />
       </span>
