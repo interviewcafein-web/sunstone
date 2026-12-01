@@ -11,6 +11,9 @@
 //   GET /api/prime?part=attendance[&campus=ID]
 //                                Vertex: this term's classes per campus × program × batch × subject
 //                                (university, PRIME Coding, ELQ) with faculty, and weekly attendance
+//   GET /api/prime?part=mocks[&campus=ID]
+//                                Vertex: each student's LMS AMCAT Mock Test n scores (slim, for the
+//                                app's Mock Test comparison), from the coding snapshot
 //   GET /api/prime?part=programs[&campus=ID]
 //                                Vertex: every campus × program × batch: PRIME coding, ELQ and
 //                                university subjects side by side, and placements
@@ -155,7 +158,28 @@ async function handler(request: Request, context?: WaitUntil): Promise<Response>
       return json(503, { error: 'The PRIME ELQ numbers could not be loaded. Try again shortly.' });
     }
   }
-  // Vertex: the PRIME Coding Domain page (api/_coding.ts).
+  // Vertex: the AMCAT Mock Tests only (the app), from the coding snapshot.
+  if (currentApp() === 'vertex' && new URL(request.url).searchParams.get('part') === 'mocks') {
+    try {
+      const { students, syncedAt } = await codingRowsSnapshot(context);
+      const rows = narrowStudents(students, viewer, campusId)
+        .filter((row) => Object.keys(row.mocks).length > 0)
+        .map(({ slug, name, campusId: id, campus, program, year, mocks }) => ({
+          slug,
+          name,
+          campusId: id,
+          campus,
+          program,
+          year,
+          mocks,
+        }));
+      return json(200, { students: rows, syncedAt });
+    } catch (error) {
+      console.error('[prime mocks]', error);
+      return json(503, { error: 'The mock tests could not be loaded. Try again shortly.' });
+    }
+  }
+    // Vertex: the PRIME Coding Domain page (api/_coding.ts).
   if (currentApp() === 'vertex') {
     try {
       const [{ students, syncedAt }, delivery, codes] = await Promise.all([

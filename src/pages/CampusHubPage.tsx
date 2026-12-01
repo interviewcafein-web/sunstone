@@ -36,6 +36,7 @@ import UniExamsView from '@/components/uniexams/UniExamsView';
 import AttendanceAllView from '@/components/attendance/AttendanceAllView';
 import { CategoryIssues } from '@/components/insights/CategoryIssues';
 import MovementTab from '@/components/coding-domain/MovementTab';
+import { MockOverview, MockProgress } from '@/components/coding-domain/MockProgress';
 import ReadinessTab from '@/components/coding-domain/ReadinessTab';
 import { PrimeBar, PrimeState, usePrime } from '@/components/coding-domain/PrimeScope';
 import { CampusLogo } from '@/components/common/CampusLogo';
@@ -336,14 +337,29 @@ export default function CampusHubPage() {
               }
               afterPains={
                 search.campus ? (
-                  <CampusSection
-                    campusId={search.campus}
-                    view="overview"
-                    program={search.program}
-                    batch={search.batch}
-                  />
+                  <>
+                    <MockOverview
+                      campus={search.campus}
+                      program={search.program}
+                      batch={search.batch}
+                      onCampus={(id) => set({ campus: id })}
+                      onOpen={() => set({ view: 'mock', test: undefined })}
+                    />
+                    <CampusSection
+                      campusId={search.campus}
+                      view="overview"
+                      program={search.program}
+                      batch={search.batch}
+                    />
+                  </>
                 ) : (
                   <>
+                    <MockOverview
+                      program={search.program}
+                      batch={search.batch}
+                      onCampus={(id) => set({ campus: id })}
+                      onOpen={() => set({ view: 'mock', test: undefined })}
+                    />
                     <CampusTiles
                       first={3}
                       title="Campuses"
@@ -662,6 +678,7 @@ function PrimeSection({
         <>
           <PrimeBar props={props} fetching={fetching} show={['students']} />
           <AmcatTab {...props} part="mock" />
+          <MockProgress {...props} />
           {campusPart && (
             <>
               <SubHeading>
