@@ -16,6 +16,9 @@ import { Avatar } from '@/components/common/Avatar';
 import { ROLE_LABELS } from '@/lib/roles';
 import { REPLAY_EVENT } from '@/lib/tour';
 import type { SessionInfo } from '@/lib/session';
+import { AnimatePresence } from 'motion/react';
+
+import { PopIn } from '@/components/motion';
 import { cn } from '@/lib/utils';
 
 /** Their Google photo when they signed in with Google, otherwise their initials. */
@@ -92,98 +95,100 @@ export function ProfileMenu({ user, onLogOut }: { user: SessionInfo; onLogOut: (
         />
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          className="bg-surface animate-rise absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 shadow-[0_20px_50px_-15px_rgb(15_23_42/0.35)]"
-        >
-          <div className="from-brand-700 to-brand-900 flex items-center gap-3 bg-gradient-to-br px-4 py-4 text-white">
-            <ProfilePhoto user={user} className="size-12 text-sm ring-2 ring-white/30" />
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{name}</p>
-              {user.designation && (
-                <p className="text-brand-100 truncate text-xs">{user.designation}</p>
-              )}
-              {user.name && <p className="text-brand-100 truncate text-xs">{user.user}</p>}
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">
-                <ShieldCheck className="size-3" aria-hidden />
-                {ROLE_LABELS[user.role]}
-              </span>
-            </div>
-          </div>
-
-          {user.campuses && (
-            <div className="border-b border-slate-100 px-4 py-3">
-              <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                Your campuses
-              </p>
-              <ul className="space-y-1">
-                {user.campuses.map((campus) => (
-                  <li key={campus.id} className="flex items-center gap-2 text-sm">
-                    <Building2 className="size-3.5 text-slate-400" aria-hidden />
-                    {campus.name}
-                  </li>
-                ))}
-                {!user.campuses.length && (
-                  <li className="text-sm text-slate-500">None yet: ask HQ to add one.</li>
+      <AnimatePresence>
+        {open && (
+          <PopIn
+            role="menu"
+            className="bg-surface absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 shadow-[0_20px_50px_-15px_rgb(15_23_42/0.35)]"
+          >
+            <div className="from-brand-700 to-brand-900 flex items-center gap-3 bg-gradient-to-br px-4 py-4 text-white">
+              <ProfilePhoto user={user} className="size-12 text-sm ring-2 ring-white/30" />
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{name}</p>
+                {user.designation && (
+                  <p className="text-brand-100 truncate text-xs">{user.designation}</p>
                 )}
-              </ul>
+                {user.name && <p className="text-brand-100 truncate text-xs">{user.user}</p>}
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">
+                  <ShieldCheck className="size-3" aria-hidden />
+                  {ROLE_LABELS[user.role]}
+                </span>
+              </div>
             </div>
-          )}
 
-          <div className="p-1.5">
-            <Link to="/account" role="menuitem" className={item} onClick={() => setOpen(false)}>
-              <UserRound className="size-4 text-slate-500" aria-hidden />
-              My Profile
-            </Link>
-            {user.managesTeam && (
-              <Link to="/team" role="menuitem" className={item} onClick={() => setOpen(false)}>
-                <Users className="size-4 text-slate-500" aria-hidden />
-                Manage Team
-              </Link>
+            {user.campuses && (
+              <div className="border-b border-slate-100 px-4 py-3">
+                <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  Your campuses
+                </p>
+                <ul className="space-y-1">
+                  {user.campuses.map((campus) => (
+                    <li key={campus.id} className="flex items-center gap-2 text-sm">
+                      <Building2 className="size-3.5 text-slate-400" aria-hidden />
+                      {campus.name}
+                    </li>
+                  ))}
+                  {!user.campuses.length && (
+                    <li className="text-sm text-slate-500">None yet: ask HQ to add one.</li>
+                  )}
+                </ul>
+              </div>
             )}
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              onClick={() => {
-                setOpen(false);
-                const go = () =>
-                  window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'home' }));
-                if (window.location.pathname === '/') go();
-                else {
-                  void navigate({ to: '/' });
-                  setTimeout(go, 1200);
-                }
-              }}
-            >
-              <Compass className="size-4 text-slate-500" aria-hidden />
-              Take the tour
-            </button>
-            <Link to="/coding-qr" role="menuitem" className={item} onClick={() => setOpen(false)}>
-              <QrCode className="size-4 text-slate-500" aria-hidden />
-              Coding Profile QR
-            </Link>
-            <Link to="/app" role="menuitem" className={item} onClick={() => setOpen(false)}>
-              <Smartphone className="size-4 text-slate-500" aria-hidden />
-              Get the Android App
-            </Link>
-            <div className="my-1 border-t border-slate-100" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={onLogOut}
-              className={cn(
-                item,
-                'text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10'
+
+            <div className="p-1.5">
+              <Link to="/account" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                <UserRound className="size-4 text-slate-500" aria-hidden />
+                My Profile
+              </Link>
+              {user.managesTeam && (
+                <Link to="/team" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                  <Users className="size-4 text-slate-500" aria-hidden />
+                  Manage Team
+                </Link>
               )}
-            >
-              <LogOut className="size-4" aria-hidden />
-              Log Out
-            </button>
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  setOpen(false);
+                  const go = () =>
+                    window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'home' }));
+                  if (window.location.pathname === '/') go();
+                  else {
+                    void navigate({ to: '/' });
+                    setTimeout(go, 1200);
+                  }
+                }}
+              >
+                <Compass className="size-4 text-slate-500" aria-hidden />
+                Take the tour
+              </button>
+              <Link to="/coding-qr" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                <QrCode className="size-4 text-slate-500" aria-hidden />
+                Coding Profile QR
+              </Link>
+              <Link to="/app" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                <Smartphone className="size-4 text-slate-500" aria-hidden />
+                Get the Android App
+              </Link>
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={onLogOut}
+                className={cn(
+                  item,
+                  'text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10'
+                )}
+              >
+                <LogOut className="size-4" aria-hidden />
+                Log Out
+              </button>
+            </div>
+          </PopIn>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

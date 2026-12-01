@@ -841,7 +841,7 @@ function Syllabus({
                           <th className="px-2 py-2 text-right font-semibold">Avg Score</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="cascade">
                         {rows.map((row, index) => {
                           const state = moduleState(row);
                           return (
@@ -1032,7 +1032,7 @@ function Tests({
               <th className="px-2 py-2 text-right font-semibold">Avg Score</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {shown.slice(0, limit).map((row) => (
               <tr key={row.key} className="border-b border-slate-100">
                 <td className="py-2 pr-2 font-medium">{row.name}</td>
@@ -1146,7 +1146,7 @@ function Trainers({
               <th className="px-2 py-2 text-right font-semibold">Last Class</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {people.map((row) => (
               <tr key={row.key} className="border-b border-slate-100">
                 <td className="py-2 pr-2 font-medium">{row.trainer}</td>
@@ -1266,7 +1266,7 @@ function Students({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {shown.slice(0, limit).map((row) => (
               <tr key={row.slug} className="border-b border-slate-100">
                 <td className="py-2 pr-2">

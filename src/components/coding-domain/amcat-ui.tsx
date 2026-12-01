@@ -53,7 +53,7 @@ export function Bar({
   return (
     <span className={cn('block h-2 overflow-hidden rounded-full bg-slate-100', className)}>
       <span
-        className="block h-full rounded-full transition-all"
+        className="bar-fill block h-full rounded-full transition-[width] duration-700"
         style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%`, background: color }}
       />
     </span>

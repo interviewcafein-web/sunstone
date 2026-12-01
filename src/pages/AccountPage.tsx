@@ -13,6 +13,7 @@ import {
   UserRound,
 } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { ProfilePhoto } from '@/components/common/ProfileMenu';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/roles';
 import { SESSION_KEY, saveProfile, useSession, type ProfileUpdate } from '@/lib/session';
@@ -89,7 +90,7 @@ export default function AccountPage() {
               My Profile
             </p>
             <h1 className="mt-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">
-              {user.name ?? user.user}
+              <BlurText text={user.name ?? user.user} />
             </h1>
             <p className="text-brand-100 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               {user.designation && <span>{user.designation}</span>}

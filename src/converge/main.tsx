@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 
 import { LoaderMark } from '@/components/common/PageLoader';
 import { THEME_KEY, setTheme, useTheme } from '@/lib/theme';
@@ -46,7 +47,12 @@ function App() {
     <LoaderMark.Provider
       value={theme === 'dark' ? '/converge-mark-white.png' : '/converge-mark-ink.png'}
     >
-      <RouterProvider router={router} />
+      {/* Shared components animate with motion (the notification panel, src/lib/motion.ts). */}
+      <LazyMotion features={domMax} strict>
+        <MotionConfig reducedMotion="user">
+          <RouterProvider router={router} />
+        </MotionConfig>
+      </LazyMotion>
     </LoaderMark.Provider>
   );
 }

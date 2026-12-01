@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { DownloadAll, ExportButtons } from '@/components/common/ExportButtons';
 import { PageLoader } from '@/components/common/PageLoader';
 import { scoreTone } from '@/lib/assessments';
@@ -466,9 +467,9 @@ function Hero({
             Placements
           </p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
-            Who Got Placed, and What Got Them There
+            <BlurText text="Who Got Placed, and What Got Them There" />
           </h1>
-          <p className="text-brand-100 mt-1 max-w-2xl text-sm">
+          <p className="text-brand-100 blur-sub mt-1 max-w-2xl text-sm">
             {fullTime ? 'Full-time job offers' : 'Internships'}
             {segmentLabel ? ` in ${segmentLabel.toLowerCase()} roles` : ''} from the LMS
             {search.batch
@@ -1303,7 +1304,7 @@ function Fit({
               <th className="px-2 py-2 text-right font-semibold">In Their Domain</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {fit.rows.map((row) => (
               <tr key={row.domain} className="border-t border-slate-200">
                 <th scope="row" className="py-2 pr-3 text-left font-medium">
@@ -1604,7 +1605,7 @@ function StudentTable({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="cascade">
           {rows.map((row) => (
             <tr key={row.slug} className="border-b border-slate-100 last:border-0">
               <td className="py-2 pr-3">
@@ -1717,7 +1718,7 @@ function Offers({
               <th className="px-2 py-2 font-semibold">Joining</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {rows.slice(0, limit).map((row, index) => (
               <tr
                 key={`${row.slug}-${row.company}-${index}`}

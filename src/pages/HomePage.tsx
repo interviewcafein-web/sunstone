@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { Avatar } from '@/components/common/Avatar';
 import { StudentPhoto } from '@/components/common/StudentPhoto';
 import { Feed } from '@/components/home/Feed';
@@ -200,9 +201,9 @@ export default function HomePage() {
           <div className="flex items-end justify-between gap-3 px-4 pt-3">
             <div className="min-w-0">
               <h1 className="text-xl font-extrabold text-slate-900">
-                {greeting()}, {name.split(' ')[0]}
+                <BlurText text={`${greeting()}, ${name.split(' ')[0]}`} />
               </h1>
-              <p className="truncate text-xs text-slate-500">
+              <p className="blur-sub truncate text-xs text-slate-500">
                 What students are doing · {scopeLine}
               </p>
             </div>

@@ -20,7 +20,7 @@ function Bar({ pct }: { pct: number | null }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
       <div
-        className="h-full rounded-full"
+        className="bar-fill h-full rounded-full"
         style={{ width: `${pct ?? 0}%`, backgroundColor: scoreFill(pct) }}
       />
     </div>
@@ -130,7 +130,7 @@ export function ExamsTab({ data }: { data: CampusExams }) {
                     <th className="px-5 py-2 text-right font-medium">Students</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="cascade">
                   {subjects.map((subject) => (
                     <tr
                       key={subject.subject}
@@ -289,7 +289,7 @@ export function StudentExams({ exams }: { exams: StudentExam[] }) {
             {examEventLabel(event)}
           </p>
           <table className="w-full text-sm">
-            <tbody>
+            <tbody className="cascade">
               {subjectExams
                 .filter((exam) => exam.event === event)
                 .map((exam) => (

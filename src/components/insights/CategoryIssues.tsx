@@ -5,7 +5,7 @@
 // From the 360° numbers per campus (src/lib/insights.ts) and the program rows per campus, program
 // and batch (api/_programs.ts: delivery tracker, timetable, ELQ, exams, placements).
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { Collapse } from '@/components/motion';
 import { type DimensionId, type GroupStats, type PainPoint, type Severity } from '@/lib/insights';
 import { addRows, measures, stageOf, type ProgramRow } from '@/lib/programs';
 import { cn } from '@/lib/utils';
@@ -300,6 +301,10 @@ export function CategoryIssues({
   onPick: (campus: string) => void;
 }) {
   const [open, setOpen] = useState<CategoryId | null>(null);
+  // The last category opened, still shown while its panel closes.
+  const last = useRef<CategoryId | null>(null);
+  if (open) last.current = open;
+  const shown = open ?? last.current;
   const [all, setAll] = useState(false);
   const issues = campusIssues(groups, rows);
   const total = new Set([...groups.map((group) => group.key), ...rows.map((row) => row.campus)])
@@ -395,9 +400,11 @@ export function CategoryIssues({
           {all ? 'Close All' : 'See All Categories'}
         </button>
       </div>
-      {(all || open) && (
-        <div className={cn('mt-3 grid gap-3', all && 'md:grid-cols-2 xl:grid-cols-3')}>
-          {CATEGORIES.filter((category) => all || category.id === open).map((category) => (
+      {/* #14 The chosen category opens below with a height animation, its cards cascading in;
+          while it closes it keeps showing the last category. */}
+      <Collapse open={all || open !== null}>
+        <div className={cn('cascade grid gap-3 pt-3', all && 'md:grid-cols-2 xl:grid-cols-3')}>
+          {CATEGORIES.filter((category) => all || category.id === shown).map((category) => (
             <CategoryCard
               key={category.id}
               category={category}
@@ -411,7 +418,7 @@ export function CategoryIssues({
             />
           ))}
         </div>
-      )}
+      </Collapse>
     </section>
   );
 }

@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { AlertOctagon, ArrowDownRight, ArrowUpRight, ChevronRight, Info, Star } from 'lucide-react';
 
+import { CountUp } from '@/components/motion';
 import { StudentPhoto } from '@/components/common/StudentPhoto';
 import { photoOf } from '@/lib/students/photo';
 import { AnimatedRing } from '@/components/common/AnimatedRing';
@@ -309,7 +310,15 @@ function DimensionCard({
 
       <div className="mt-2 flex items-end gap-2">
         <span className="text-2xl font-bold tabular-nums" style={{ color: BAND_COLORS[band] }}>
-          {fmt(dimension, own.avg)}
+          {own.avg === null ? (
+            fmt(dimension, own.avg)
+          ) : (
+            <CountUp
+              value={own.avg}
+              decimals={Number.isInteger(own.avg) ? 0 : 1}
+              format={(shown) => fmt(dimension, shown)}
+            />
+          )}
         </span>
 
         {versus !== null && versus !== 0 && (
@@ -857,7 +866,7 @@ function AttentionList({ rows, className }: { rows: StudentInsight[]; className?
         At risk on two fronts or more, most fronts first. {flagged.length.toLocaleString('en-IN')}{' '}
         students.
       </p>
-      <ol className="mt-2 divide-y divide-slate-100">
+      <ol className="cascade mt-2 divide-y divide-slate-100">
         {flagged.slice(0, count).map((row, index) => (
           <StudentLine key={row.student.id} row={row} rank={index + 1} />
         ))}
@@ -887,7 +896,7 @@ function StarsList({ rows, className }: { rows: StudentInsight[]; className?: st
         All-Rounders
       </h2>
       <p className="text-sm text-slate-500">Highest overall, with data on three fronts or more.</p>
-      <ol className="mt-2 divide-y divide-slate-100">
+      <ol className="cascade mt-2 divide-y divide-slate-100">
         {stars.map((row, index) => (
           <StudentLine key={row.student.id} row={row} rank={index + 1} />
         ))}

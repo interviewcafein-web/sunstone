@@ -58,6 +58,7 @@ import {
   uploadPhoto,
   type IssueFilter,
 } from '@/lib/issuesApi';
+import { BlurText } from '@/components/motion';
 import type { IssuesSearch } from '@/lib/issuesSearch';
 import { ExportButtons } from '@/components/common/ExportButtons';
 import type { ExportColumn } from '@/lib/exportTable';
@@ -152,9 +153,9 @@ export default function IssuesPage({
             </p>
             <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
               <Flag className="size-7" aria-hidden />
-              Campus Issues
+              <BlurText text="Campus Issues" />
             </h1>
-            <p className="text-brand-100 mt-2 text-sm">
+            <p className="text-brand-100 blur-sub mt-2 text-sm">
               Raise anything that gets in the way of classes: a fan, the projector, a trainer not
               deployed. Each issue goes to the central team and stays open, and in the weekly email,
               until it is resolved.
@@ -498,14 +499,14 @@ function Modal({
   }, [onClose]);
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f172a]/50 p-4 backdrop-blur-sm sm:items-center"
+      className="backdrop-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f172a]/50 p-4 backdrop-blur-sm sm:items-center"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          'animate-rise bg-surface w-full overflow-hidden rounded-2xl shadow-2xl',
+          'pop-in bg-surface w-full overflow-hidden rounded-2xl shadow-2xl [--pop-origin:center]',
           wide ? 'max-w-2xl' : 'max-w-lg'
         )}
       >

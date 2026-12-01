@@ -80,7 +80,7 @@ function Bar({ pct, fill }: { pct: number | null; fill: string }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
       <div
-        className="h-full rounded-full"
+        className="bar-fill h-full rounded-full"
         style={{ width: `${pct ?? 0}%`, backgroundColor: fill }}
       />
     </div>
@@ -225,7 +225,7 @@ export function AttendanceTab({
           </div>
           <div className="mt-3 max-h-[28rem] overflow-y-auto">
             <table className="w-full text-sm">
-              <tbody>
+              <tbody className="cascade">
                 {data.faculty.map((person) => (
                   <tr key={person.faculty_id} className="border-t border-dotted border-slate-200">
                     <td className="px-5 py-2.5">

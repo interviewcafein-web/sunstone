@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { DURATION } from '@/lib/motion';
+
 export const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -19,10 +21,29 @@ export function afterIntro(start: () => void): () => void {
   return () => observer.disconnect();
 }
 
-/** A number that counts from its previous value to the new one. */
-export function CountUp({ value, duration = 900 }: { value: number; duration?: number }) {
+/**
+ * #5 Count-up: a number that counts from its previous value to the new one (from 0 when it
+ * first shows), easing out over 0.8s once the intro has gone. `format` writes it as it counts
+ * ("71%", "₹18,420", "4.5"); `decimals` keeps that many places while counting.
+ */
+export function CountUp({
+  value,
+  duration = DURATION.slow,
+  decimals = 0,
+  format = (shown: number) =>
+    shown.toLocaleString('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }),
+}: {
+  value: number;
+  duration?: number;
+  decimals?: number;
+  format?: (value: number) => string;
+}) {
   const [display, setDisplay] = useState(0);
   const current = useRef(0);
+  const factor = 10 ** decimals;
 
   useEffect(() => {
     if (prefersReducedMotion()) {
@@ -37,8 +58,9 @@ export function CountUp({ value, duration = 900 }: { value: number; duration?: n
       const startedAt = performance.now();
       const tick = (now: number) => {
         const progress = Math.min(1, (now - startedAt) / duration);
-        const eased = 1 - (1 - progress) ** 3;
-        current.current = Math.round(from + (value - from) * eased);
+        // Ease-out expo, as the rest of the site's entrances.
+        const eased = progress === 1 ? 1 : 1 - 2 ** (-10 * progress);
+        current.current = Math.round((from + (value - from) * eased) * factor) / factor;
         setDisplay(current.current);
         if (progress < 1) frame = requestAnimationFrame(tick);
       };
@@ -49,12 +71,14 @@ export function CountUp({ value, duration = 900 }: { value: number; duration?: n
       stopWaiting();
       cancelAnimationFrame(frame);
     };
-  }, [value, duration]);
+  }, [value, duration, factor]);
 
   return (
     <>
-      <span aria-hidden>{display.toLocaleString()}</span>
-      <span className="sr-only">{value.toLocaleString()}</span>
+      <span aria-hidden className="tabular-nums">
+        {format(display)}
+      </span>
+      <span className="sr-only">{format(value)}</span>
     </>
   );
 }

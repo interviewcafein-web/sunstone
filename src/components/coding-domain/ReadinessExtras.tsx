@@ -493,7 +493,7 @@ export function ReadyNoOffer({
               <th className="px-2 py-2 font-semibold">Offer</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {shown.slice(0, limit).map((row) => {
               const offer = row.offers.find((item) => item.fullTime) ?? row.offers[0];
               return (
@@ -760,7 +760,7 @@ export function EveryOffer({
               <th className="px-2 py-2 font-semibold">CRC</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {batches.map(([key, items]) => {
               const open = batchFold.isOpen(key) || Boolean(needle);
               return (

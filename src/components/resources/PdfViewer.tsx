@@ -31,7 +31,7 @@ export function PdfViewer({ resource, onClose }: { resource: Resource; onClose: 
       role="dialog"
       aria-modal="true"
       aria-label={`Preview: ${resource.title}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-6"
+      className="backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-6"
       onClick={onClose}
     >
       <div

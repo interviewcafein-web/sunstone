@@ -71,7 +71,14 @@ function Spark({ points }: { points: (number | null)[] }) {
   const last = known[known.length - 1];
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label={`Latest week ${last}%`}>
-      <polyline points={path} fill="none" stroke={attColor(last)} strokeWidth={1.8} />
+      <polyline
+        className="spark-draw"
+        pathLength={1}
+        points={path}
+        fill="none"
+        stroke={attColor(last)}
+        strokeWidth={1.8}
+      />
     </svg>
   );
 }
@@ -320,7 +327,7 @@ function ProgramTable({
               <th className="px-2 py-1.5 font-semibold">Lowest Subject</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {programs.map(({ program, rows: list, batches }) => {
               const open = programFold.isOpen(program);
               return (
@@ -433,7 +440,7 @@ function AttBar({ value }: { value: number | null }) {
   return (
     <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
       <span
-        className="block h-full rounded-full"
+        className="bar-fill block h-full rounded-full"
         style={{ width: `${value ?? 0}%`, background: attColor(value) }}
       />
     </span>
@@ -472,7 +479,7 @@ function SubjectList({
               <th className="pb-1 pl-3 font-semibold">Faculty</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {rows.map((row) => {
               const value = rate([row]);
               return (
@@ -633,7 +640,7 @@ function LowSubjects({ rows, scope }: { rows: BatchRow[]; scope: string }) {
               <th className="px-2 py-1.5 font-semibold">Faculty</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {list.slice(0, limit).map(({ row, subject, pct }) => (
               <tr key={`${row.key}|${subject.subject}`} className="border-b border-slate-100">
                 <td className="py-1.5 pr-2">

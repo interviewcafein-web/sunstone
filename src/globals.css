@@ -147,27 +147,269 @@
   --color-teal-950: oklch(98.4% 0.014 180.72);
 }
 
-/* Page entrance: content rises into place once the intro animation hands over. */
+/*
+ * Motion tokens (src/lib/motion.ts holds the same values for TypeScript). Every animation below
+ * takes its timing from these. ANIMATIONS.md lists each animation and where it is used.
+ */
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-motion: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 150ms;
+  --duration-base: 400ms;
+  --duration-slow: 800ms;
+  --stagger-small: 40ms;
+  --stagger-section: 80ms;
+}
+
+/* Page entrance: content rises into place, from a soft blur, once the intro hands over. */
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(10px);
+    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
 @utility animate-rise {
-  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise 0.5s var(--ease-out-quint) both;
+}
+
+/* #1, #4, #17 Blur-rise: fade in, sharpen from a blur and rise 12px. The shared entrance. */
+@keyframes blur-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: none;
+  }
+}
+
+/* The smaller version for words and list rows. */
+@keyframes blur-rise-sm {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: none;
+  }
+}
+
+/* #3 From the left, for the header's nav. */
+@keyframes blur-in-x {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* #16 Popovers and menus: fade and grow from 0.96 at their trigger. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 4px;
+  }
+}
+
+/* #16 Photos fade in once loaded; shown anyway after 1.5s if the load is never reported. */
+@keyframes show-late {
+  to {
+    opacity: 1;
+  }
+}
+
+@utility photo-fade {
+  transition: opacity 200ms ease-out;
+  &:not([data-loaded]) {
+    opacity: 0;
+    animation: show-late 0s 1.5s forwards;
+  }
+}
+
+/* Modal backdrops fade in under the dialog. */
+@utility backdrop-in {
+  animation: fade-in 200ms ease-out both;
+}
+
+@utility pop-in {
+  transform-origin: var(--pop-origin, top right);
+  animation: pop-in var(--duration-fast) var(--ease-out-quint) both;
+}
+
+/*
+ * #2 Blur-in text reveal: a heading's words come into focus one after another (--i is the
+ * word's index, set by src/components/motion/BlurText.tsx). Held until the intro has gone;
+ * after the first entrance of the session, a short fade instead.
+ */
+@utility blur-word {
+  display: inline-block;
+  white-space: pre;
+  animation: blur-rise-sm var(--duration-base) var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger-small) + 60ms);
+  animation-play-state: paused;
+}
+
+html.splash-gone .blur-word {
+  animation-play-state: running;
+}
+
+html.entered .blur-word {
+  animation: fade-in 200ms ease-out both;
+}
+
+/* The line under a heading follows it in. */
+@utility blur-sub {
+  animation: blur-rise-sm var(--duration-base) var(--ease-out-expo) 0.25s both;
+  animation-play-state: paused;
+}
+
+html.splash-gone .blur-sub {
+  animation-play-state: running;
+}
+
+html.entered .blur-sub {
+  animation: fade-in 200ms ease-out both;
+}
+
+/* #3 Header nav: its items come in from the left one after another, first visit only. */
+@utility nav-cascade {
+  & > * {
+    animation: blur-in-x var(--duration-base) var(--ease-out-expo) both;
+    animation-play-state: paused;
+  }
+  & > :nth-child(2) {
+    animation-delay: calc(var(--stagger-small) * 1);
+  }
+  & > :nth-child(3) {
+    animation-delay: calc(var(--stagger-small) * 2);
+  }
+  & > :nth-child(4) {
+    animation-delay: calc(var(--stagger-small) * 3);
+  }
+  & > :nth-child(5) {
+    animation-delay: calc(var(--stagger-small) * 4);
+  }
+  & > :nth-child(n + 6) {
+    animation-delay: calc(var(--stagger-small) * 5);
+  }
+}
+
+html.splash-gone .nav-cascade > * {
+  animation-play-state: running;
+}
+
+html.entered .nav-cascade > * {
+  animation: none;
+}
+
+/*
+ * #13 Cascade: a list's or table's rows come in top to bottom, 40ms apart, each from a blur.
+ * Only the first fifteen move; long lists just appear below them. Rows added later (a group
+ * opened, Show More) cascade in the same way.
+ */
+@utility cascade {
+  & > * {
+    animation: blur-rise-sm 360ms var(--ease-out-expo) both;
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 240ms;
+  }
+  & > :nth-child(8) {
+    animation-delay: 280ms;
+  }
+  & > :nth-child(9) {
+    animation-delay: 320ms;
+  }
+  & > :nth-child(n + 10) {
+    animation-delay: 360ms;
+  }
+  & > :nth-child(n + 16) {
+    animation: none;
+  }
+}
+
+/*
+ * #4 / #17 Card reveal (src/lib/reveal.ts marks each card): cards wait unseen until they scroll
+ * into view, then blur-rise, a grid's cards left to right (--reveal-delay). Cards already on
+ * screen after the first entrance of the session just fade in.
+ */
+[data-reveal='wait'] {
+  opacity: 0;
+}
+
+[data-reveal='in'] {
+  animation: blur-rise var(--duration-base) var(--ease-out-expo) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal='quick'] {
+  animation: fade-in 200ms ease-out both;
+}
+
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+/* #16 Theme switch: colours cross-fade for a moment (src/lib/theme.ts adds the class). */
+html.theme-fade,
+html.theme-fade * {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    fill 200ms ease,
+    stroke 200ms ease !important;
 }
 
 /* Children rise one after another. Held until index.html marks the intro as gone, so the
    entrance plays in view instead of behind the intro. */
 @utility rise-stagger {
   & > * {
-    animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: rise 0.55s var(--ease-out-quint) both;
     animation-play-state: paused;
   }
   & > :nth-child(2) {
@@ -249,7 +491,7 @@ html.splash-gone .rise-stagger > * {
 
 @utility spark-draw {
   stroke-dasharray: 1;
-  animation: spark-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: spark-draw 0.9s var(--ease-out-quint) both;
 }
 
 /* Loading placeholders: a light sweeping across grey (or, on the navy banner, white) blocks. */
@@ -317,16 +559,26 @@ html.splash-gone .rise-stagger > * {
 /* Cards that lift slightly under the pointer. */
 @utility hover-lift {
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    background-color 0.2s ease;
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px -14px rgb(15 23 42 / 0.35);
+    transform var(--duration-fast) var(--ease-out-quint),
+    box-shadow var(--duration-fast) var(--ease-out-quint),
+    background-color var(--duration-fast) ease;
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -14px rgb(15 23 42 / 0.35);
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .blur-word,
+  .blur-sub,
+  .nav-cascade > *,
+  .cascade > *,
+  .pop-in,
+  .backdrop-in,
+  .photo-fade,
+  [data-reveal],
   .animate-rise,
   .rise-stagger > *,
   .animate-shimmer,
@@ -340,6 +592,13 @@ html.splash-gone .rise-stagger > * {
   }
   .hover-lift:hover {
     transform: none;
+  }
+  [data-reveal='wait'],
+  .photo-fade {
+    opacity: 1 !important;
+  }
+  button:not(:disabled):active {
+    scale: none !important;
   }
 }
 
@@ -371,6 +630,18 @@ html.splash-gone .rise-stagger > * {
   button:disabled,
   select:disabled {
     cursor: not-allowed;
+  }
+
+  /* #16 Buttons: colours ease on hover, and a press sinks to 0.97. In the base layer, so a
+     button's own transition utilities still win. */
+  button {
+    transition-property: scale, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out-quint);
+  }
+
+  button:not(:disabled, [data-no-press]):active {
+    scale: 0.97;
   }
 }
 
@@ -486,7 +757,7 @@ html.splash-gone .rise-stagger > * {
 }
 
 @utility ring-fill {
-  animation: ring-fill 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ring-fill 1.1s var(--ease-out-quint) both;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
@@ -553,6 +824,26 @@ html.splash-gone .rise-stagger > * {
   }
   &:hover::before {
     animation: sheen 0.9s ease-out;
+  }
+}
+
+/* #16 The primary call to action (Ask Vertex): a light sweeps across on hover. Like sheen, for
+   an element that is already positioned (fixed, absolute). */
+@utility cta-sheen {
+  overflow: hidden;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover::before {
+      animation: sheen 0.9s var(--ease-out-quint);
+    }
   }
 }
 
@@ -623,7 +914,7 @@ html.splash-gone .rise-stagger > * {
 
 @utility bar-grow {
   transform-origin: bottom;
-  animation: bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bar-grow 0.8s var(--ease-out-quint) both;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
@@ -638,7 +929,7 @@ html.splash-gone .rise-stagger > * {
 
 @utility bar-fill {
   transform-origin: left;
-  animation: bar-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bar-fill 0.9s var(--ease-out-quint) both;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }

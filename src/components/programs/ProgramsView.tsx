@@ -495,7 +495,7 @@ function ProgramTable({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {programs.map(({ program, total, batches }) => {
               const open = programFold.isOpen(program);
               return (
@@ -748,7 +748,7 @@ function CampusMatrix({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {campuses.map(({ campus, id, list }) => (
               <tr key={campus} className="border-b border-slate-100 align-top">
                 <td className="py-2 pr-2 font-semibold">{campus}</td>

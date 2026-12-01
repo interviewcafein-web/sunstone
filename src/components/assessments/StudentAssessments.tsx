@@ -370,7 +370,7 @@ export function StudentAssessments({
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full"
+                      className="bar-fill h-full rounded-full"
                       style={{
                         width: `${subject.pct ?? 0}%`,
                         backgroundColor: attendanceFill(subject.pct),
@@ -671,7 +671,7 @@ function ResultsTable({ tests, showRank = false }: { tests: StudentTest[]; showR
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <tbody>
+        <tbody className="cascade">
           {tests.map((test) => (
             <tr key={test.id} className="border-b border-dotted border-slate-200 last:border-0">
               <td className="px-5 py-2.5">
@@ -757,7 +757,7 @@ function AmcatCard({ sitting }: { sitting: AmcatSitting }) {
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div
-                  className="h-full rounded-full"
+                  className="bar-fill h-full rounded-full"
                   style={{ width: `${pct ?? 0}%`, backgroundColor: scoreFill(pct) }}
                 />
               </div>

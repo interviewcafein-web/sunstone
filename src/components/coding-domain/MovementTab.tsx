@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { chartMotion } from '@/lib/motion';
 import { ExportButtons } from '@/components/common/ExportButtons';
 import { scoreTone } from '@/lib/assessments';
 import {
@@ -333,7 +334,7 @@ function ByProgram({ moves, scope }: { moves: Moves; scope: string }) {
               <th className={th}>Total</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {rows.map((row) => (
               <tr
                 key={row.label}
@@ -857,9 +858,30 @@ function History_({
                 <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="Comms" stroke={BRAND} strokeWidth={2} dot />
-                <Line type="monotone" dataKey="Aptitude" stroke="#f59e0b" strokeWidth={2} dot />
-                <Line type="monotone" dataKey="Domain" stroke="#10b981" strokeWidth={2} dot />
+                <Line
+                  {...chartMotion()}
+                  type="monotone"
+                  dataKey="Comms"
+                  stroke={BRAND}
+                  strokeWidth={2}
+                  dot
+                />
+                <Line
+                  {...chartMotion()}
+                  type="monotone"
+                  dataKey="Aptitude"
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  dot
+                />
+                <Line
+                  {...chartMotion()}
+                  type="monotone"
+                  dataKey="Domain"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  dot
+                />
               </LineChart>
             </ResponsiveContainer>
           ) : (

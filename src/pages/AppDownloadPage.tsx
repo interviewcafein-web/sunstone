@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Bell, Building2, Download, Radar, ShieldCheck, Users, WifiOff } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { VertexLogo } from '@/components/common/VertexLogo';
 
 /**
@@ -36,9 +37,9 @@ export default function AppDownloadPage() {
           <div>
             <VertexLogo onDark className="h-12" />
             <h1 className="mt-6 text-3xl leading-tight font-bold sm:text-4xl">
-              Vertex, now on your phone.
+              <BlurText text="Vertex, now on your phone." />
             </h1>
-            <p className="text-brand-100 mt-3 max-w-md">
+            <p className="text-brand-100 blur-sub mt-3 max-w-md">
               Every student&rsquo;s climb, in one view: the Sunstone PRIME team&rsquo;s app for
               Android.
             </p>

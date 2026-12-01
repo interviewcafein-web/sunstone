@@ -99,7 +99,12 @@ export function StudentPhoto({
       referrerPolicy="no-referrer"
       // GitHub allows its pictures to be read, so the pattern check can look at the pixels.
       crossOrigin={github ? 'anonymous' : undefined}
+      // #16 Fades in once loaded (globals.css: photo-fade), never popping in half drawn.
+      ref={(image) => {
+        if (image?.complete) image.dataset.loaded = '1';
+      }}
       onLoad={(event) => {
+        event.currentTarget.dataset.loaded = '1';
         if (!github || !photo) return;
         const known = patterns.get(photo);
         const pattern = known ?? isPattern(event.currentTarget);
@@ -109,7 +114,7 @@ export function StudentPhoto({
       onError={() => setFailed(true)}
       title={name}
       className={cn(
-        'inline-block size-10 shrink-0 rounded-full bg-slate-100 object-cover ring-1 ring-slate-200',
+        'photo-fade inline-block size-10 shrink-0 rounded-full bg-slate-100 object-cover ring-1 ring-slate-200',
         className
       )}
     />

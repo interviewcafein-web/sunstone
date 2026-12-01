@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { CountUp } from '@/components/motion';
 import { ExportButtons } from '@/components/common/ExportButtons';
 import { InlineLoader } from '@/components/common/PageLoader';
 import {
@@ -231,6 +232,8 @@ export function Spark({ values }: { values: (number | null)[] }) {
   return (
     <svg width={width} height={height} className="overflow-visible" aria-hidden>
       <polyline
+        className="spark-draw"
+        pathLength={1}
         fill="none"
         stroke={up ? '#16a34a' : '#dc2626'}
         strokeWidth={1.75}
@@ -800,7 +803,7 @@ function ProgressTable({
             <th className="px-2 py-2 text-left font-semibold">Trend</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="cascade">
           <tr className="border-b-2 border-slate-200 font-semibold">
             <td className="px-2 py-2">All</td>
             <td className="px-2 py-2 text-right tabular-nums">
@@ -877,7 +880,7 @@ function MockLeaders({
       .join(' · ');
   const list = (items: Item[], value: (item: Item) => ReactNode, empty: string) =>
     items.length ? (
-      <ol className="space-y-1.5">
+      <ol className="cascade space-y-1.5">
         {items.map((item, index) => (
           <li key={item.row.slug} className="flex items-center gap-2 text-sm">
             <span className="w-5 shrink-0 text-right text-xs text-slate-400 tabular-nums">
@@ -1042,7 +1045,11 @@ export function MockOverview({
                 className="rounded-md px-1.5 text-xl font-bold tabular-nums"
                 style={{ background: heat(stat.average) }}
               >
-                {stat.average == null ? '—' : `${Math.round(stat.average)}%`}
+                {stat.average == null ? (
+                  '—'
+                ) : (
+                  <CountUp value={Math.round(stat.average)} format={(n) => `${n}%`} />
+                )}
               </span>
               {stat.change != null && (
                 <span title="Average change from the mock before, students who took both">
@@ -1081,7 +1088,7 @@ export function MockOverview({
               <th className="px-2 py-1.5 text-left font-semibold">Trend</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {shown.map((unit) => (
               <tr key={unit.label} className="border-b border-slate-100 last:border-0">
                 <td className="px-2 py-1.5 font-medium">

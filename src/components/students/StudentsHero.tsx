@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Activity, CheckCircle2, Clock, Link2, TrendingUp, Users } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { CountUp } from '@/components/common/CountUp';
 import { cn } from '@/lib/utils';
 
@@ -50,8 +51,10 @@ export function StudentsHero({
           <p className="text-brand-200 text-xs font-semibold tracking-[0.2em] uppercase">
             Student leaderboard
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{scope}</h1>
-          <p className="text-brand-100 mt-2 inline-flex items-center gap-2 text-sm">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            <BlurText key={scope} text={scope} />
+          </h1>
+          <p className="text-brand-100 blur-sub mt-2 inline-flex items-center gap-2 text-sm">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
               <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />

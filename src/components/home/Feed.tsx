@@ -615,7 +615,7 @@ function Body({ post }: { post: Post }) {
                       <span className="w-28 truncate text-slate-600">{section.name}</span>
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                         <span
-                          className="block h-full rounded-full bg-indigo-500"
+                          className="bar-fill block h-full rounded-full bg-indigo-500"
                           style={{ width: `${pct ?? 0}%` }}
                         />
                       </span>
@@ -719,7 +719,7 @@ function Body({ post }: { post: Post }) {
                   <span className="w-40 truncate text-slate-600">{subject.subject}</span>
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <span
-                      className="block h-full rounded-full bg-rose-400"
+                      className="bar-fill block h-full rounded-full bg-rose-400"
                       style={{ width: `${subject.pct}%` }}
                     />
                   </span>
@@ -940,7 +940,8 @@ export function Feed({
 
   return (
     <div>
-      <div>
+      {/* #13 Posts cascade in; a new one at the top slides in the same way. */}
+      <div className="cascade">
         {posts.map((post, index) => {
           const day = dayHeading(post.at);
           const newDay = index === 0 || dayHeading(posts[index - 1].at) !== day;

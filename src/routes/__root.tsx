@@ -9,8 +9,10 @@ import { ProfileMenu } from '@/components/common/ProfileMenu';
 import { SiteFooter } from '@/components/common/SiteFooter';
 import { VertexLogo } from '@/components/common/VertexLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { ActivePill } from '@/components/motion';
 import { useIssues } from '@/lib/issuesApi';
 import { useLogOut, useSession } from '@/lib/session';
+import { cn } from '@/lib/utils';
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -27,10 +29,9 @@ const NAV = [
 
 const navItem =
   'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 transition-all hover:text-brand-700 dark:hover:text-brand-300';
-const navItemActive = {
-  className:
-    'bg-surface text-brand-700 shadow-[0_1px_3px_rgb(15_23_42/0.12)] ring-1 ring-slate-200 dark:text-brand-200',
-};
+// The white pill behind the active item slides between items (ActivePill); the item itself only
+// changes colour.
+const navItemActive = { className: 'text-brand-700 dark:text-brand-200' };
 
 function RootComponent() {
   const session = useSession();
@@ -78,23 +79,36 @@ function RootComponent() {
             {user && (
               <nav
                 aria-label="Main"
-                className="order-last -mx-1 flex w-full gap-1 overflow-x-auto rounded-full bg-slate-100/80 p-1 scrollbar-none md:order-none md:mx-auto md:w-auto"
+                className="nav-cascade isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto rounded-full bg-slate-100/80 p-1 scrollbar-none md:order-none md:mx-auto md:w-auto"
               >
                 {NAV.map(({ to, label, icon: Icon, exact }) => (
                   <Link
                     key={to}
                     to={to}
                     data-tour={`nav-${to === '/' ? 'home' : to.slice(1)}`}
-                    className={navItem}
+                    className={cn(navItem, 'relative')}
                     activeProps={navItemActive}
                     activeOptions={{ exact, includeSearch: false }}
                   >
-                    <Icon className="size-4 md:max-2xl:hidden" aria-hidden />
-                    {label}
-                    {to === '/issues' && openIssues > 0 && (
-                      <span className="rounded-full bg-red-500 px-1.5 text-[10px] leading-4 font-bold text-white">
-                        {openIssues > 99 ? '99+' : openIssues}
-                      </span>
+                    {({ isActive }) => (
+                      <>
+                        {isActive && (
+                          <ActivePill
+                            id="nav-active"
+                            className="bg-surface shadow-[0_1px_3px_rgb(15_23_42/0.12)] ring-1 ring-slate-200"
+                          />
+                        )}
+                        <Icon className="size-4 md:max-2xl:hidden" aria-hidden />
+                        {label}
+                        {to === '/issues' && openIssues > 0 && (
+                          <span
+                            key={openIssues}
+                            className="animate-pop rounded-full bg-red-500 px-1.5 text-[10px] leading-4 font-bold text-white"
+                          >
+                            {openIssues > 99 ? '99+' : openIssues}
+                          </span>
+                        )}
+                      </>
                     )}
                   </Link>
                 ))}

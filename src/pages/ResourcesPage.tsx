@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { getRouteApi } from '@tanstack/react-router';
 import { Library, Search, X } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { PdfViewer } from '@/components/resources/PdfViewer';
 import { ResourceCard } from '@/components/resources/ResourceCard';
 import { RESOURCES } from '@/data/resources';
@@ -50,9 +51,9 @@ export default function ResourcesPage() {
         </p>
         <h1 className="relative mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
           <Library className="size-7" aria-hidden />
-          Resources
+          <BlurText text="Resources" />
         </h1>
-        <p className="text-brand-100 relative mt-2 max-w-2xl text-sm">
+        <p className="text-brand-100 blur-sub relative mt-2 max-w-2xl text-sm">
           Books, PDFs and premium material for interview preparation. Preview any of them here or
           download a copy.
         </p>

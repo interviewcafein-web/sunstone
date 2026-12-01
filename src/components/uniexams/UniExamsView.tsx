@@ -73,7 +73,7 @@ function PlacementBadge() {
 function BandBar({ bands, total }: { bands: number[]; total: number }) {
   if (!total) return <span className="text-xs text-slate-400">—</span>;
   return (
-    <span className="flex h-2.5 w-36 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+    <span className="bar-fill flex h-2.5 w-36 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
       {bands.map((count, index) => (
         <span
           key={index}
@@ -403,7 +403,7 @@ function ProgramTable({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {programs.map(({ program, rows: list, batches }) => {
               const open = programFold.isOpen(program);
               return (
@@ -580,7 +580,7 @@ function BandsBySemester({ programs, from }: { programs: ProgramGroup[]; from: s
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {[3, 2, 1, 0].map((band) => (
               <tr key={band} className="border-b border-slate-100">
                 <td className="py-1.5 pr-2 whitespace-nowrap">

@@ -310,7 +310,7 @@ export function CodingSummary({
                     <th className="px-5 py-2 text-right font-semibold">Commits (30d)</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="cascade">
                   {(all ? groups : groups.slice(0, 10)).map((group, index) => (
                     <tr
                       key={group.key}

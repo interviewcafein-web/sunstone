@@ -6,6 +6,7 @@ import { useMemo, type ReactNode } from 'react';
 import { BriefcaseBusiness, ClipboardCheck, Code2, Loader2, UserCheck, Users } from 'lucide-react';
 
 import { InlineLoader } from '@/components/common/PageLoader';
+import { CountUp } from '@/components/motion';
 import {
   DEFAULT_PASS,
   cyclesWithData,
@@ -19,6 +20,8 @@ import { cohortLabel } from '@/lib/cohorts';
 import { cn } from '@/lib/utils';
 
 import type { TabProps } from './types';
+
+const percent = (value: number) => `${value}%`;
 
 const select =
   'bg-surface max-w-56 rounded-full border border-slate-200 px-3 py-1.5 text-sm font-medium';
@@ -125,31 +128,39 @@ export function PrimeBar({
     students: {
       icon: Users,
       label: 'PRIME Students',
-      value: students.length.toLocaleString('en-IN'),
+      value: <CountUp value={students.length} />,
       note: undefined,
     },
     amcat: {
       icon: ClipboardCheck,
       label: cycle ? `Took AMCAT ${cycle.label}` : 'Took AMCAT',
-      value: cycle ? `${pct(sat.length, students.length) ?? 0}%` : '—',
+      value: cycle ? (
+        <CountUp value={pct(sat.length, students.length) ?? 0} format={percent} />
+      ) : (
+        '—'
+      ),
       note: cycle ? sat.length.toLocaleString('en-IN') : undefined,
     },
     employable: {
       icon: UserCheck,
       label: `Basic Employable (${pass}+)`,
-      value: judged.length ? `${pct(ready, judged.length)}%` : '—',
+      value: judged.length ? (
+        <CountUp value={pct(ready, judged.length) ?? 0} format={percent} />
+      ) : (
+        '—'
+      ),
       note: judged.length ? `${ready} of ${judged.length}` : undefined,
     },
     placed: {
       icon: BriefcaseBusiness,
       label: 'Placed or Interning',
-      value: placed.toLocaleString('en-IN'),
+      value: <CountUp value={placed} />,
       note: students.length ? `${pct(placed, students.length)}%` : undefined,
     },
     hours: {
       icon: Code2,
       label: 'Hours Taught (Verified)',
-      value: `${pct(verifiedHours, plannedHours) ?? 0}%`,
+      value: <CountUp value={pct(verifiedHours, plannedHours) ?? 0} format={percent} />,
       note: `${Math.round(verifiedHours)} of ${plannedHours} h`,
     },
   };

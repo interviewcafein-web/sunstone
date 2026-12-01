@@ -28,6 +28,9 @@ import {
   type NotificationAudience,
   type NotificationLevel,
 } from '@/lib/notifications';
+import { AnimatePresence } from 'motion/react';
+
+import { PopIn } from '@/components/motion';
 import { cn } from '@/lib/utils';
 
 const LEVELS: Record<
@@ -93,7 +96,8 @@ export function NotificationBell() {
           open && 'bg-slate-100 text-slate-900'
         )}
       >
-        <Bell className={cn('size-5', unread > 0 && 'bell-ring')} aria-hidden />
+        {/* A fresh wiggle whenever the count changes. */}
+        <Bell key={unread} className={cn('size-5', unread > 0 && 'bell-ring')} aria-hidden />
         {unread > 0 && (
           <span className="animate-pop absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ef4444] px-1 text-[10px] font-bold text-white ring-2 ring-surface">
             {unread > 9 ? '9+' : unread}
@@ -101,93 +105,95 @@ export function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Notifications"
-          className="animate-rise bg-surface absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.45)]"
-        >
-          <div className="from-brand-700 to-brand-900 flex items-center justify-between gap-2 bg-gradient-to-br px-4 py-3 text-white">
-            <div>
-              <p className="flex items-center gap-2 text-sm font-bold">
-                <Bell className="size-4" aria-hidden />
-                Notifications
-              </p>
-              <p className="text-brand-200 text-[11px]">
-                {unread ? `${unread} unread` : 'You are all caught up'}
-              </p>
-            </div>
-            <div className="flex items-center gap-1">
-              {unread > 0 && (
-                <button
-                  type="button"
-                  onClick={() => markRead.mutate(undefined)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-white/90 hover:bg-white/10"
-                >
-                  <CheckCheck className="size-3.5" aria-hidden />
-                  Mark all read
-                </button>
-              )}
-              {data?.canSend && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setComposing(true);
-                    setOpen(false);
-                  }}
-                  className="text-brand-800 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold shadow-sm transition hover:-translate-y-px"
-                >
-                  <Megaphone className="size-3.5" aria-hidden />
-                  Send
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="max-h-[min(28rem,70vh)] overflow-y-auto">
-            {notifications.isPending ? (
-              <div className="space-y-3 p-4">
-                {[0, 1, 2].map((row) => (
-                  <div key={row} className="flex gap-3">
-                    <div className="skeleton size-9 rounded-xl" />
-                    <div className="flex-1 space-y-2">
-                      <div className="skeleton h-3 w-2/3 rounded" />
-                      <div className="skeleton h-2.5 w-full rounded" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : notifications.isError ? (
-              <p className="p-6 text-center text-sm text-slate-500">
-                {notifications.error.message}
-              </p>
-            ) : !data?.items.length ? (
-              <div className="flex flex-col items-center px-6 py-10 text-center">
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-slate-100">
-                  <BellOff className="size-5 text-slate-400" aria-hidden />
-                </span>
-                <p className="mt-3 text-sm font-semibold text-slate-700">No notifications yet</p>
-                <p className="text-xs text-slate-500">
-                  Important updates from HQ will appear here.
+      <AnimatePresence>
+        {open && (
+          <PopIn
+            role="dialog"
+            aria-label="Notifications"
+            className="bg-surface absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.45)]"
+          >
+            <div className="from-brand-700 to-brand-900 flex items-center justify-between gap-2 bg-gradient-to-br px-4 py-3 text-white">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-bold">
+                  <Bell className="size-4" aria-hidden />
+                  Notifications
+                </p>
+                <p className="text-brand-200 text-[11px]">
+                  {unread ? `${unread} unread` : 'You are all caught up'}
                 </p>
               </div>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {data.items.map((item) => (
-                  <NotificationItem
-                    key={item.id}
-                    item={item}
-                    onOpen={() => {
-                      if (!item.read) markRead.mutate([item.id]);
-                      if (item.link) setOpen(false);
+              <div className="flex items-center gap-1">
+                {unread > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markRead.mutate(undefined)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-white/90 hover:bg-white/10"
+                  >
+                    <CheckCheck className="size-3.5" aria-hidden />
+                    Mark all read
+                  </button>
+                )}
+                {data?.canSend && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComposing(true);
+                      setOpen(false);
                     }}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
+                    className="text-brand-800 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold shadow-sm transition hover:-translate-y-px"
+                  >
+                    <Megaphone className="size-3.5" aria-hidden />
+                    Send
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="max-h-[min(28rem,70vh)] overflow-y-auto">
+              {notifications.isPending ? (
+                <div className="space-y-3 p-4">
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} className="flex gap-3">
+                      <div className="skeleton size-9 rounded-xl" />
+                      <div className="flex-1 space-y-2">
+                        <div className="skeleton h-3 w-2/3 rounded" />
+                        <div className="skeleton h-2.5 w-full rounded" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : notifications.isError ? (
+                <p className="p-6 text-center text-sm text-slate-500">
+                  {notifications.error.message}
+                </p>
+              ) : !data?.items.length ? (
+                <div className="flex flex-col items-center px-6 py-10 text-center">
+                  <span className="flex size-12 items-center justify-center rounded-2xl bg-slate-100">
+                    <BellOff className="size-5 text-slate-400" aria-hidden />
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-slate-700">No notifications yet</p>
+                  <p className="text-xs text-slate-500">
+                    Important updates from HQ will appear here.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {data.items.map((item) => (
+                    <NotificationItem
+                      key={item.id}
+                      item={item}
+                      onOpen={() => {
+                        if (!item.read) markRead.mutate([item.id]);
+                        if (item.link) setOpen(false);
+                      }}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </PopIn>
+        )}
+      </AnimatePresence>
 
       {composing && data && (
         <ComposeDialog campuses={data.campuses} onClose={() => setComposing(false)} />
@@ -553,13 +559,13 @@ function ComposeDialog({
 function Modal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f172a]/50 p-4 backdrop-blur-sm sm:items-center"
+      className="backdrop-in fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f172a]/50 p-4 backdrop-blur-sm sm:items-center"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="animate-rise bg-surface w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl"
+        className="pop-in bg-surface w-full max-w-lg overflow-hidden rounded-2xl shadow-2xl [--pop-origin:center]"
       >
         {children}
       </div>

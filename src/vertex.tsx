@@ -8,10 +8,12 @@ import {
 } from '@tanstack/react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 
 import { routeTree } from './routeTree.gen';
 import { PageLoader } from '@/components/common/PageLoader';
 import { dropOldCopy, keepQuery, persister } from '@/lib/queryCache';
+import { startReveal } from '@/lib/reveal';
 import './globals.css';
 
 const DAY = 1000 * 60 * 60 * 24;
@@ -91,10 +93,18 @@ if (!rootElement.innerHTML) {
           dehydrateOptions: { shouldDehydrateQuery: keepQuery },
         }}
       >
-        <RouterProvider router={router} />
+        {/* Motion (src/lib/motion.ts): only the features the site uses, and none of it for
+            viewers who ask for less motion. */}
+        <LazyMotion features={domMax} strict>
+          <MotionConfig reducedMotion="user">
+            <RouterProvider router={router} />
+          </MotionConfig>
+        </LazyMotion>
       </PersistQueryClientProvider>
     </StrictMode>
   );
   // The intro animation lives in index.html; let it finish and fade once the app has painted.
   requestAnimationFrame(() => window.__hideSplash?.());
+  // Cards rise in as they appear and as they scroll into view (src/lib/reveal.ts).
+  startReveal();
 }

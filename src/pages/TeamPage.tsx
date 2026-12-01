@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { BlurText } from '@/components/motion';
 import { Avatar } from '@/components/common/Avatar';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from '@/lib/roles';
 import { useSession } from '@/lib/session';
@@ -182,9 +183,9 @@ export default function TeamPage() {
               Team &amp; access
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-              Who Can Sign In, and What They See
+              <BlurText text="Who Can Sign In, and What They See" />
             </h1>
-            <p className="text-brand-100 mt-2 max-w-2xl text-sm">
+            <p className="text-brand-100 blur-sub mt-2 max-w-2xl text-sm">
               Everyone signs in with Google or an emailed code. HQ sees every campus; campus teams
               see only their campuses.
             </p>

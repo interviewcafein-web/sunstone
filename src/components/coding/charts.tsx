@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { chartMotion } from '@/lib/motion';
 import { Card, CardHeader, formatDate, formatNumber } from '@/components/coding/ui';
 import { activityWindows, streaksOf } from '@/lib/coding-profiles/activity';
 import type { ContestPoint, CountItem, DifficultyRow, Kpi } from '@/lib/coding-profiles/types';
@@ -407,12 +408,12 @@ export function DifficultyBreakdown({ rows }: { rows: DifficultyRow[] }) {
                   allowDecimals={false}
                 />
                 <Tooltip contentStyle={ui.tooltipStyle} cursor={{ fill: ui.cursor }} />
-                <Bar dataKey="Attempted" radius={[4, 4, 0, 0]} animationDuration={900}>
+                <Bar {...chartMotion()} dataKey="Attempted" radius={[4, 4, 0, 0]}>
                   {data.map((row) => (
                     <Cell key={row.label} fill={row.color} fillOpacity={0.28} />
                   ))}
                 </Bar>
-                <Bar dataKey="Solved" radius={[4, 4, 0, 0]} animationDuration={900}>
+                <Bar {...chartMotion()} dataKey="Solved" radius={[4, 4, 0, 0]}>
                   {data.map((row) => (
                     <Cell key={row.label} fill={row.color} />
                   ))}
@@ -506,13 +507,13 @@ export function RatingChart({ history, color }: { history: ContestPoint[]; color
             ]}
           />
           <Area
+            {...chartMotion()}
             type="monotone"
             dataKey="rating"
             stroke={color}
             strokeWidth={2}
             fill={`url(#${gradientId})`}
             dot={sorted.length < 30 ? { r: 2.5, fill: color, strokeWidth: 0 } : false}
-            animationDuration={900}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -600,7 +601,7 @@ export function RatingHistogram({ items }: { items: CountItem[] }) {
               formatter={(value) => [value, 'Solved']}
               labelFormatter={(label) => `Rating ${label}`}
             />
-            <Bar dataKey="count" radius={[4, 4, 0, 0]} animationDuration={900}>
+            <Bar {...chartMotion()} dataKey="count" radius={[4, 4, 0, 0]}>
               {items.map((item) => (
                 <Cell key={item.label} fill={cfColor(Number(item.label))} />
               ))}

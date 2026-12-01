@@ -80,7 +80,7 @@ function Rate({ value }: { value: number | null }) {
       <span className="font-semibold tabular-nums">{value == null ? '—' : `${value}%`}</span>
       <span className="block h-1.5 w-12 overflow-hidden rounded-full bg-slate-100">
         <span
-          className="block h-full rounded-full"
+          className="bar-fill block h-full rounded-full"
           style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%`, background: color }}
         />
       </span>
@@ -605,7 +605,7 @@ function SectionTopics({
                   <span className="w-14 shrink-0 pt-1.5">
                     <span className="block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                       <span
-                        className="block h-full rounded-full"
+                        className="bar-fill block h-full rounded-full"
                         style={{
                           width: `${pct(done, topic.subtopics) ?? 0}%`,
                           background: TOPIC_STATUS[status].color,
@@ -859,7 +859,7 @@ function Topics({
                 ])}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="cascade">
               {entry.topics.map((topic) => (
                 <tr key={topic.topic} className="border-b border-slate-100 last:border-0">
                   <td className="py-2 pr-2">
@@ -942,7 +942,7 @@ function Topics({
                 <th className="px-2 py-2 text-right font-semibold">Avg Coverage</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="cascade">
               {entry.topics.map((topic) => {
                 const cells = cols.map((row) => cell(row, topic));
                 const started = cells.filter((c) => c.verified > 0).length;

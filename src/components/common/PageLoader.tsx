@@ -141,11 +141,28 @@ export function PageLoader({
   );
 }
 
-/** Inside a card or panel: the status pill alone, centred. */
+/**
+ * #4 Inside a card or panel: the shape of what is coming (a heading, a row of tiles, a few
+ * rows) with a light sweeping across it, and the status pill over it. Holds roughly the space
+ * the content will take, so the page does not jump when it arrives.
+ */
 export function InlineLoader({ label }: { label: string }) {
   return (
-    <div className="flex justify-center py-8">
-      <LoadingPill label={label} />
+    <div className="relative py-2">
+      <div aria-hidden className="pointer-events-none space-y-3 select-none">
+        <Skeleton className="h-4 w-48 max-w-[60%]" />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className="h-16 rounded-xl" />
+          ))}
+        </div>
+        {Array.from({ length: 3 }, (_, row) => (
+          <Skeleton key={row} className="h-8 w-full" />
+        ))}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <LoadingPill label={label} />
+      </div>
     </div>
   );
 }

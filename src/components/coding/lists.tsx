@@ -48,7 +48,7 @@ export function RecentTable({ items, kind }: { items: RecentItem[]; kind: 'all' 
               <th className="px-5 py-2 text-right font-medium">When</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {rows.map((row, index) => {
               const url = safeUrl(row.url);
               return (

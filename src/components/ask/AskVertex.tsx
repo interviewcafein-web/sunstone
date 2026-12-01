@@ -188,7 +188,7 @@ export function AskVertex() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="bg-brand-700 hover:bg-brand-800 fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_-8px_rgb(15_23_42/0.55)] transition-transform hover:-translate-y-0.5 sm:right-6 sm:bottom-6"
+        className="cta-sheen bg-brand-700 hover:bg-brand-800 fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_-8px_rgb(15_23_42/0.55)] transition-transform hover:-translate-y-0.5 sm:right-6 sm:bottom-6"
       >
         <Sparkles className="size-4 text-amber-300" aria-hidden />
         Ask Vertex
@@ -199,7 +199,7 @@ export function AskVertex() {
   return (
     <section
       aria-label="Ask Vertex"
-      className="bg-surface fixed inset-x-2 bottom-2 z-50 flex h-[min(680px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.55)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[440px]"
+      className="pop-in bg-surface fixed inset-x-2 [--pop-origin:bottom_right] bottom-2 z-50 flex h-[min(680px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.55)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[440px]"
     >
       <header className="from-brand-800 to-brand-600 flex items-center gap-3 bg-gradient-to-r px-4 py-3 text-white">
         <span className="flex size-9 items-center justify-center rounded-xl bg-white/15">

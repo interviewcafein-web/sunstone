@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { Award, CalendarCheck, ClipboardList, Layers, Search, Users } from 'lucide-react';
 
+import { chartMotion } from '@/lib/motion';
 import { ExportButtons } from '@/components/common/ExportButtons';
 import { scoreTone } from '@/lib/assessments';
 import {
@@ -538,7 +539,7 @@ function ModuleAverages({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="cascade">
             {rows.map((row) => {
               const heading = row.group !== group;
               group = row.group;
@@ -666,6 +667,7 @@ function MockTests({ students, scope }: TabProps) {
                     ]}
                   />
                   <Area
+                    {...chartMotion()}
                     type="monotone"
                     dataKey="participation"
                     stroke="#94a3b8"
@@ -674,6 +676,7 @@ function MockTests({ students, scope }: TabProps) {
                     strokeDasharray="4 3"
                   />
                   <Area
+                    {...chartMotion()}
                     type="monotone"
                     dataKey="average"
                     stroke={BRAND}
@@ -710,7 +713,7 @@ function MockTests({ students, scope }: TabProps) {
               {bands.total.toLocaleString('en-IN')} students who took at least one mock test, by
               their mock average.
             </p>
-            <div className="mt-3 flex h-4 overflow-hidden rounded-full">
+            <div className="bar-fill mt-3 flex h-4 overflow-hidden rounded-full">
               {bands.rows.map((band) => (
                 <span
                   key={band.key}

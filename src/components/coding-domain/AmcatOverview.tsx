@@ -9,6 +9,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Award } from 'lucide-react';
 
+import { CountUp } from '@/components/motion';
 import { InlineLoader } from '@/components/common/PageLoader';
 import {
   DEFAULT_PASS,
@@ -378,7 +379,11 @@ export function AmcatOverview({
                 className="rounded-md px-1.5 text-xl font-bold tabular-nums"
                 style={{ background: tint(stat.employable) }}
               >
-                {stat.employable == null ? '—' : `${stat.employable}%`}
+                {stat.employable == null ? (
+                  '—'
+                ) : (
+                  <CountUp value={stat.employable} format={(n) => `${n}%`} />
+                )}
               </span>
               <span className="text-[11px] text-slate-500">employable</span>
               {index > 0 &&
@@ -432,7 +437,7 @@ export function AmcatOverview({
               <th className="px-2 py-1.5 text-left font-semibold">Employable Trend</th>
             </tr>
           </thead>
-          <tbody>{shown.map(row)}</tbody>
+          <tbody className="cascade">{shown.map(row)}</tbody>
         </table>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">

@@ -194,7 +194,7 @@ export function StudentsTable({ rows, sort, onSort }: StudentsTableProps) {
             />
           </tr>
         </thead>
-        <tbody>
+        <tbody className="cascade">
           {visible.map(
             ({ student, cells, total, strongest, lastActive, zone, loading, metrics }, index) => {
               const podium = sort === 'total' && index < 3 && total > 0;

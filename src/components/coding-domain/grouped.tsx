@@ -82,7 +82,7 @@ export function CampusRows<R>({
   const campuses = useFold(true);
   const batches = useFold(false);
   return (
-    <tbody>
+    <tbody className="cascade">
       {groups.map((group) => {
         const open = campuses.isOpen(group.campus);
         return (
@@ -199,7 +199,7 @@ export function MiniTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="cascade">
           {rows.slice(0, limit).map((row) => (
             <tr key={rowKey(row)} className="border-b border-slate-100 last:border-0">
               {columns.map((column, index) => (
@@ -359,7 +359,7 @@ export function StudentGroups<T>({
   };
 
   return (
-    <tbody>
+    <tbody className="cascade">
       {allCampuses
         ? tree.map((campus) => {
             const open = forceOpen || campuses.isOpen(campus.campus);

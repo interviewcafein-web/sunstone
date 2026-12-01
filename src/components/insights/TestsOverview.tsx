@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, ClipboardCheck } from 'lucide-react';
 
+import { CountUp } from '@/components/motion';
 import { CampusLogo } from '@/components/common/CampusLogo';
 import { scoreTone, type CampusOverview } from '@/lib/assessments';
 import { cn } from '@/lib/utils';
@@ -138,13 +139,13 @@ export function TestsOverview({
               </p>
               <p className="mt-1 flex items-baseline gap-3">
                 <span className="text-xl font-bold tabular-nums">
-                  {share == null ? '—' : `${share}%`}
+                  {share == null ? '—' : <CountUp value={share} format={(n) => `${n}%`} />}
                 </span>
                 <span className="text-[11px] text-slate-500">submitted</span>
               </p>
               <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700">
                 <span
-                  className="block h-full rounded-full"
+                  className="bar-fill block h-full rounded-full"
                   style={{ width: `${share ?? 0}%`, background: kind.color }}
                 />
               </span>
@@ -184,7 +185,7 @@ export function TestsOverview({
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="cascade">
               {shown.map(({ campus, by }) => (
                 <tr key={campus.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-2 py-1.5">

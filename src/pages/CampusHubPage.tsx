@@ -13,6 +13,7 @@
 //   Readiness            placement readiness and cohort movement; Test Results by student
 
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { m } from 'motion/react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import {
   BriefcaseBusiness,
@@ -27,6 +28,8 @@ import {
 } from 'lucide-react';
 
 import { CampusSection } from '@/pages/AssessmentsPage';
+import { ActivePill, BlurText } from '@/components/motion';
+import { SPRING } from '@/lib/motion';
 import { CampusTiles } from '@/components/insights/CampusTiles';
 import { TestsOverview } from '@/components/insights/TestsOverview';
 import AmcatTab from '@/components/coding-domain/AmcatTab';
@@ -219,9 +222,9 @@ export default function CampusHubPage() {
               {picked && (
                 <CampusLogo name={picked.name} logo={picked.logo} className="size-11 sm:size-12" />
               )}
-              {scopeName}
+              <BlurText key={scopeName} text={scopeName} />
             </h1>
-            <p className="text-brand-100 mt-1.5 max-w-2xl text-sm">
+            <p className="text-brand-100 blur-sub mt-1.5 max-w-2xl text-sm">
               {insight.scope.students.toLocaleString('en-IN')} students
               {view === 'overview'
                 ? search.campus
@@ -527,7 +530,12 @@ function MainTabs({ view, onView }: { view: CampusViewId; onView: (view: CampusV
             <Icon className="size-4" aria-hidden />
             {label}
             {on && (
-              <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-amber-400" />
+              // #16 The gold underline slides to the tab chosen.
+              <m.span
+                layoutId="campus-tab-underline"
+                transition={SPRING}
+                className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-amber-400"
+              />
             )}
           </button>
         );
@@ -582,15 +590,22 @@ function SubTabs({
             onClick={entry.go}
             title={entry.title}
             className={cn(
-              'shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
+              'relative isolate shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
               big && 'px-4 py-2',
               entry.on
                 ? big
-                  ? 'bg-amber-400 text-slate-900 shadow-sm'
-                  : 'bg-brand-800 text-white shadow-sm'
+                  ? 'text-slate-900'
+                  : 'text-white'
                 : 'hover:text-brand-700 text-slate-600 hover:bg-slate-100'
             )}
           >
+            {/* #16 The highlight slides to the section chosen. */}
+            {entry.on && (
+              <ActivePill
+                id={`segment-${label}`}
+                className={cn('rounded-lg shadow-sm', big ? 'bg-amber-400' : 'bg-brand-800')}
+              />
+            )}
             <span className="sm:hidden">{entry.short}</span>
             <span className="hidden sm:inline">{entry.label}</span>
           </button>

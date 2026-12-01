@@ -13,8 +13,17 @@ export function getTheme(): Theme {
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
+let fading = 0;
+
 export function setTheme(theme: Theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+  // #16 Colours cross-fade for a moment instead of snapping (html.theme-fade, globals.css).
+  const root = document.documentElement;
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.classList.add('theme-fade');
+    window.clearTimeout(fading);
+    fading = window.setTimeout(() => root.classList.remove('theme-fade'), 260);
+  }
+  root.classList.toggle('dark', theme === 'dark');
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', theme === 'dark' ? '#0b1426' : '#1a3e70');

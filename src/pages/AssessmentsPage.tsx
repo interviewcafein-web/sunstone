@@ -35,6 +35,7 @@ import {
   InsightsPanel,
   attendanceTone,
 } from '@/components/assessments/CampusInsights';
+import { chartMotion } from '@/lib/motion';
 import { DeliverySection } from '@/components/assessments/DeliverySection';
 import { ExamsTab } from '@/components/assessments/ExamsSection';
 import { Avatar } from '@/components/common/Avatar';
@@ -539,20 +540,20 @@ function OverviewTab({
                   }
                 />
                 <Bar
+                  {...chartMotion()}
                   yAxisId="tests"
                   dataKey="tests"
                   fill="#93c5fd"
                   radius={[6, 6, 0, 0]}
-                  animationDuration={900}
                 />
                 <Line
+                  {...chartMotion()}
                   yAxisId="pct"
                   type="monotone"
                   dataKey="avg_pct"
                   stroke="#1a3e70"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}
-                  animationDuration={900}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -906,7 +907,7 @@ function TestTable({ tests, onOpen }: { tests: CampusTest[]; onOpen: (test: Camp
   );
   return (
     <table className="w-full text-sm">
-      <tbody>
+      <tbody className="cascade">
         {sorted.map((test) => (
           <TestRow key={test.ids.join(',')} test={test} onOpen={() => onOpen(test)} />
         ))}
@@ -1111,7 +1112,7 @@ function StudentsTab({
                 <th className={cn(head, 'pr-5')}>Last Submission</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="cascade">
               {rows.map(
                 ({ student, mockTaken, mockAssigned, mockAvg, amcatRounds, amcatAvg }, index) => (
                   <tr
@@ -1482,7 +1483,7 @@ function TestPanel({
                           }}
                           formatter={(value) => [value, 'Students']}
                         />
-                        <Bar dataKey="students" radius={[6, 6, 0, 0]} animationDuration={900}>
+                        <Bar {...chartMotion()} dataKey="students" radius={[6, 6, 0, 0]}>
                           {bands.map((band) => (
                             <Cell key={band.label} fill={scoreFill(band.from + 1)} />
                           ))}
