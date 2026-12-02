@@ -373,6 +373,17 @@ export default function StudentsPage() {
         rows={rows}
         filters={{ campus: search.campus, course: search.course, batch: search.batch }}
         onPick={(key) => setSearch(search.campus ? { batch: key } : { campus: key })}
+        onStudents={(filters) => {
+          setSearch(filters);
+          // Once the filtered list is on screen.
+          setTimeout(
+            () =>
+              document
+                .querySelector('[data-tour="table"]')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            100
+          );
+        }}
         zones={
           <div data-tour="zones">
             <ZonePanel
@@ -393,7 +404,7 @@ export default function StudentsPage() {
       />
 
       {shown.length > 0 ? (
-        <div data-tour="table">
+        <div data-tour="table" className="scroll-mt-24">
           <StudentsTable rows={shown} sort={sort} onSort={(next) => setSearch({ sort: next })} />
         </div>
       ) : (

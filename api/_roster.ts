@@ -3,6 +3,7 @@
 
 import type { Handles, PlatformId } from '../src/lib/coding-profiles/types';
 import type { Student } from '../src/lib/students/types';
+import { type App, currentApp } from './_app';
 import { type Viewer, seesCampus } from './_auth';
 import { db } from './_db';
 
@@ -34,18 +35,22 @@ const CHECKS = `(select coalesce(json_object_agg(v.platform, json_build_object('
  * created, students load as before and nobody is offered the checks. Asked again every minute
  * while missing; once found, kept.
  */
-let checksFound = false;
-let checksAskedAt = 0;
+const checksFound: Partial<Record<App, boolean>> = {};
+const checksAskedAt: Partial<Record<App, number>> = {};
 export async function profileChecksReady(): Promise<boolean> {
-  if (checksFound || Date.now() - checksAskedAt < 60_000) return checksFound;
-  checksAskedAt = Date.now();
+  // Vertex and Converge have their own databases but may share a running server.
+  const app = currentApp();
+  if (checksFound[app] || Date.now() - (checksAskedAt[app] ?? 0) < 60_000) {
+    return Boolean(checksFound[app]);
+  }
+  checksAskedAt[app] = Date.now();
   try {
     const [row] = await db()`select to_regclass('public.profile_checks') is not null as ready`;
-    checksFound = Boolean(row?.ready);
+    checksFound[app] = Boolean(row?.ready);
   } catch {
-    checksFound = false;
+    checksFound[app] = false;
   }
-  return checksFound;
+  return Boolean(checksFound[app]);
 }
 
 const columns = (checks: boolean) => (checks ? `${COLUMNS}, ${CHECKS}` : COLUMNS);

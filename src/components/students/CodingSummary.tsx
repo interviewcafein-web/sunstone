@@ -2,6 +2,7 @@
 // contributions, projects, live deployments and commits, as totals and campus by campus (or
 // batch by batch once a campus is chosen). Problems and contributions come from the numbers the
 // page already loaded; GitHub projects from the nightly sync (api/timeline.ts?part=projects).
+// Each total opens into programs, batches and campuses (CodingBreakdown).
 
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -13,58 +14,36 @@ import {
   Rocket,
   Trophy,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
 
 import { ExportButtons } from '@/components/common/ExportButtons';
+import { Collapse } from '@/components/motion';
 import { PlatformLogo } from '@/components/profile/PlatformLogo';
 import { PLATFORMS, SOLVING_PLATFORM_IDS } from '@/lib/coding-profiles/platforms';
 import type { PlatformId } from '@/lib/coding-profiles/types';
 import type { ExportColumn } from '@/lib/exportTable';
+import {
+  addProjects,
+  addStudent,
+  codingTree,
+  emptyGroup,
+  type CodingGroup,
+  type CodingNode,
+} from '@/lib/students/codingGroups';
 import { useProjects } from '@/lib/timeline';
 import { cn } from '@/lib/utils';
 
+import { CodingBreakdown, type CodingMetric, type CodingMetricId } from './CodingBreakdown';
 import type { StudentRow } from './StudentsTable';
-
-interface Group {
-  key: string;
-  students: number;
-  /** Students with a usable username on at least one platform. */
-  linked: number;
-  solved: number;
-  /** Students who have solved at least one problem. */
-  solvers: number;
-  byPlatform: Partial<Record<PlatformId, number>>;
-  contributions: number;
-  repos: number | null;
-  live: number | null;
-  commits: number | null;
-  builders: number | null;
-}
 
 const fmt = (value: number | null) => (value == null ? '—' : value.toLocaleString('en-IN'));
 const color = (platform: PlatformId) => PLATFORMS.find((item) => item.id === platform)?.color;
-
-function emptyGroup(key: string): Group {
-  return {
-    key,
-    students: 0,
-    linked: 0,
-    solved: 0,
-    solvers: 0,
-    byPlatform: {},
-    contributions: 0,
-    repos: null,
-    live: null,
-    commits: null,
-    builders: null,
-  };
-}
 
 export function CodingSummary({
   rows,
   filters,
   onPick,
+  onStudents,
   zones,
 }: {
   /** The practice zones strip, shown under the totals. */
@@ -73,58 +52,45 @@ export function CodingSummary({
   filters: { campus?: string; course?: string; batch?: string };
   /** A campus (or, for one campus, a batch) clicked in the table. */
   onPick: (key: string) => void;
+  /** "See Students" on a program, batch or campus in an opened total. */
+  onStudents: (filters: CodingNode['filters']) => void;
 }) {
   const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
   // The campus (or batch) table is closed at first, so the student list is near the top.
   const [table, setTable] = useState(false);
+  // The total opened up program by program; kept while its panel closes.
+  const [metric, setMetric] = useState<CodingMetricId | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const projects = useProjects(filters);
   const byCampus = !filters.campus;
   const noun = byCampus ? 'Campus' : 'Batch';
 
   const { total, groups } = useMemo(() => {
-    const map = new Map<string, Group>();
+    const map = new Map<string, CodingGroup>();
     const total = emptyGroup('All');
-    const add = (group: Group, row: StudentRow) => {
-      group.students += 1;
-      let linked = false;
-      for (const platform of SOLVING_PLATFORM_IDS) {
-        const cell = row.cells[platform];
-        if (cell.kind === 'ok' || cell.kind === 'loading' || cell.kind === 'not_found') {
-          linked = true;
-        }
-        if (cell.kind === 'ok') {
-          group.byPlatform[platform] = (group.byPlatform[platform] ?? 0) + cell.summary.value;
-        }
-      }
-      const github = row.cells.github;
-      if (github.kind === 'ok') {
-        linked = true;
-        group.contributions += github.summary.value;
-      }
-      if (linked) group.linked += 1;
-      group.solved += row.total;
-      if (row.total > 0) group.solvers += 1;
-    };
     for (const row of rows) {
       const key = byCampus ? row.student.campus : row.student.batch;
       if (!map.has(key)) map.set(key, emptyGroup(key));
-      add(map.get(key)!, row);
-      add(total, row);
+      addStudent(map.get(key)!, row);
+      addStudent(total, row);
     }
     // GitHub projects, from the nightly sync.
     if (projects.data?.recording) {
       for (const group of [...map.values(), total]) {
         group.repos = group.live = group.commits = group.builders = 0;
       }
+      // Only the campuses, programs and batches on screen, whatever the filters.
+      const cohort = (campus: string, course: string, batch: string) =>
+        `${campus}|${course}|${batch}`;
+      const onScreen = new Set(
+        rows.map(({ student }) => cohort(student.campus, student.course, student.batch))
+      );
       for (const item of projects.data.groups) {
+        if (!onScreen.has(cohort(item.campus, item.course, item.batch))) continue;
         const key = byCampus ? item.campus : item.batch;
         for (const group of [map.get(key), total]) {
-          if (!group) continue;
-          group.repos! += item.repos;
-          group.live! += item.live;
-          group.commits! += item.commits;
-          group.builders! += item.builders;
+          if (group) addProjects(group, item);
         }
       }
     }
@@ -134,40 +100,51 @@ export function CodingSummary({
     };
   }, [rows, projects.data, byCampus]);
 
+  const tree = useMemo(
+    () => (metric ? codingTree(rows, projects.data) : []),
+    [metric, rows, projects.data]
+  );
+
   const recording = Boolean(projects.data?.recording);
   const platforms = SOLVING_PLATFORM_IDS.filter((platform) => total.byPlatform[platform]);
-  const tiles: { icon: LucideIcon; label: string; value: string; note?: string }[] = [
+  const tiles: (CodingMetric & { value: string; note?: string })[] = [
     {
+      id: 'solved',
       icon: Code2,
       label: 'Problems Solved',
       value: fmt(total.solved),
       note: `${fmt(total.solvers)} students · ${total.students ? Math.round(total.solved / total.students) : 0} per student`,
     },
     {
+      id: 'linked',
       icon: Users,
-      label: 'Students with a Profile',
+      label: 'With a Profile',
       value: fmt(total.linked),
       note: `${total.students ? Math.round((100 * total.linked) / total.students) : 0}% of ${fmt(total.students)}`,
     },
     {
+      id: 'contributions',
       icon: GitBranch,
       label: 'GitHub Contributions',
       value: fmt(total.contributions),
       note: 'in the last year',
     },
     {
+      id: 'repos',
       icon: FolderGit2,
       label: 'Projects on GitHub',
       value: fmt(total.repos),
       note: recording ? `${fmt(total.builders)} students building` : 'after the nightly sync',
     },
     {
+      id: 'live',
       icon: Rocket,
       label: 'Projects Live',
       value: fmt(total.live),
       note: recording ? 'deployed or with a live link' : 'after the nightly sync',
     },
     {
+      id: 'commits',
       icon: GitCommitHorizontal,
       label: 'Commits',
       value: fmt(total.commits),
@@ -175,7 +152,9 @@ export function CodingSummary({
     },
   ];
 
-  const columns: ExportColumn<Group>[] = [
+  const opened = tiles.find((tile) => tile.id === metric);
+
+  const columns: ExportColumn<CodingGroup>[] = [
     { header: noun, value: (group) => group.key },
     { header: 'Students', value: (group) => group.students },
     { header: 'Linked', value: (group) => group.linked },
@@ -186,7 +165,7 @@ export function CodingSummary({
     },
     ...SOLVING_PLATFORM_IDS.map((platform) => ({
       header: PLATFORMS.find((item) => item.id === platform)?.name ?? platform,
-      value: (group: Group) => group.byPlatform[platform] ?? 0,
+      value: (group: CodingGroup) => group.byPlatform[platform] ?? 0,
     })),
     { header: 'GitHub contributions', value: (group) => group.contributions },
     { header: 'Projects', value: (group) => group.repos },
@@ -231,18 +210,60 @@ export function CodingSummary({
 
       {open && (
         <div className="space-y-3 p-5 pt-4">
-          <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
-            {tiles.map(({ icon: Icon, label, value, note }) => (
-              <div key={label} className="rounded-xl border border-slate-200 px-3 py-2.5">
-                <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <Icon className="text-brand-600 dark:text-brand-300 size-3.5" aria-hidden />
-                  {label}
-                </dt>
-                <dd className="mt-0.5 text-xl font-bold tabular-nums">{value}</dd>
-                {note && <p className="truncate text-[11px] text-slate-500">{note}</p>}
-              </div>
-            ))}
-          </dl>
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+            {tiles.map(({ id, icon: Icon, label, value, note }) => {
+              const on = expanded && metric === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-expanded={on}
+                  title={on ? 'Close the breakdown' : `${label} by program, batch and campus`}
+                  onClick={() => {
+                    setMetric(id);
+                    setExpanded(!on);
+                  }}
+                  className={cn(
+                    'group rounded-xl border px-3 py-2.5 text-left transition-colors',
+                    on
+                      ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-900/20'
+                      : 'hover:border-brand-300 border-slate-200'
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <Icon
+                      className="text-brand-600 dark:text-brand-300 size-3.5 shrink-0"
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    <ChevronDown
+                      className={cn(
+                        'group-hover:text-brand-700 size-3.5 shrink-0 text-slate-400 transition',
+                        on && 'text-brand-700 rotate-180'
+                      )}
+                      aria-hidden
+                    />
+                  </span>
+                  <span className="mt-0.5 block text-xl font-bold tabular-nums">{value}</span>
+                  {note && (
+                    <span className="block truncate text-[11px] text-slate-500">{note}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {opened && (
+            <Collapse open={expanded} className={cn(!expanded && '-mt-3')}>
+              <CodingBreakdown
+                metric={opened}
+                tree={tree}
+                total={total}
+                onStudents={onStudents}
+                onClose={() => setExpanded(false)}
+              />
+            </Collapse>
+          )}
 
           {zones}
 
