@@ -164,7 +164,10 @@ const scopeArgs = {
     type: 'string',
     description: 'Campus name or short code, e.g. "SAGE" or "Assam Down Town University".',
   },
-  program: { type: 'string', description: 'Optional program: B.Tech, BCA, MCA, BE…' },
+  program: {
+    type: 'string',
+    description: 'Optional program: B.Tech (BE students count as B.Tech), BCA, MCA…',
+  },
   year: {
     type: 'integer',
     description: 'Optional admission year of the batch, e.g. 2025 (B.Tech 2025–29).',

@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '0 20 * * *' # 01:30 India time
   workflow_dispatch:
+    inputs:
+      notify:
+        description: Tell campuses about new tests (off just refreshes the data)
+        type: boolean
+        default: true
 
 concurrency:
   group: sync-lms
@@ -83,7 +88,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: npx tsx scripts/warm-snapshots.ts
       - name: Tell campuses about new tests (bell + app notification)
-        if: steps.secrets.outputs.ready == 'true'
+        if: steps.secrets.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.notify)
         run: npx tsx scripts/notify-new-tests.ts
 
   # Converge (converge.sunstone.in): the same steps for PRIME management students (BBA,

@@ -367,8 +367,6 @@ export default function StudentsPage() {
         <StudentFilters search={search} options={options} onChange={setSearch} />
       </div>
 
-      {!search.q && <TopPerformers rows={shown} />}
-
       <CodingSummary
         rows={rows}
         filters={{ campus: search.campus, course: search.course, batch: search.batch }}
@@ -402,6 +400,8 @@ export default function StudentsPage() {
           </div>
         }
       />
+
+      {!search.q && <TopPerformers rows={shown} />}
 
       {shown.length > 0 ? (
         <div data-tour="table" className="scroll-mt-24">

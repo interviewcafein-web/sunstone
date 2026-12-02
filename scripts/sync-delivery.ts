@@ -26,10 +26,11 @@ if (!source?.startsWith('postgres')) {
 const PROGRAM: Record<string, string> = { 'BTECH-CS': 'B.Tech', BCA: 'BCA', MCA: 'MCA' };
 /**
  * Batches the tracker files under another campus or program than the LMS: Rathinam's B.Tech
- * batches are under RGIB in the tracker, but their students are RITB's BE in the LMS.
+ * batches are under RGIB in the tracker, but their students are RITB's in the LMS (its BE, which
+ * Vertex counts as B.Tech, see PROGRAM_NAMES in _school.ts).
  */
 const MOVED: Record<string, { campus: string; program: string }> = {
-  'RGIB:B.Tech': { campus: 'RITB', program: 'BE' },
+  'RGIB:B.Tech': { campus: 'RITB', program: 'B.Tech' },
 };
 const yearOf = (name: string | null) => {
   const match = name?.match(/(20\d\d)/);
@@ -95,7 +96,10 @@ const place = (row: { campus_code: string; program: string }) =>
 const topicRows = topics.flatMap((row) => [
   { ...row, program: program(row.program) },
   ...Object.entries(MOVED)
-    .filter(([key]) => key.endsWith(`:${program(row.program)}`))
+    .filter(
+      ([key, moved]) =>
+        key.endsWith(`:${program(row.program)}`) && moved.program !== program(row.program)
+    )
     .map(([, moved]) => ({ ...row, program: moved.program })),
 ]);
 const sql = neon(target);

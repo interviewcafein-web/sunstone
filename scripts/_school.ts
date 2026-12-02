@@ -7,10 +7,13 @@ export type School = 'SST' | 'SSM';
 
 export const SCHOOL: School = process.env.SCHOOL?.trim().toUpperCase() === 'SSM' ? 'SSM' : 'SST';
 
-/** Short program names as shown, from the LMS's. */
+/**
+ * Short program names as shown, from the LMS's. BE is B.Tech under another name (4 years, the
+ * same PRIME curriculum), so the two are one program everywhere.
+ */
 export const PROGRAM_NAMES: Record<string, string> = {
   BTECH: 'B.Tech',
-  BE: 'BE',
+  BE: 'B.Tech',
   BCA: 'BCA',
   MCA: 'MCA',
   BBA: 'BBA',
