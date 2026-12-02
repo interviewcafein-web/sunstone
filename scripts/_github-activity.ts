@@ -170,8 +170,9 @@ export async function githubActivity(
         return { users, rows: total, limited: true };
       }
       if (response.ok) {
-        body = await response.json();
-        break;
+        // So is an empty or cut-off answer (GitHub sends one now and then, with a 200).
+        body = await response.json().catch(() => null);
+        if (body) break;
       }
       await new Promise((resolve) => setTimeout(resolve, 3000 * (attempt + 1)));
     }
