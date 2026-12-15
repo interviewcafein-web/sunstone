@@ -411,7 +411,7 @@ export function findPainPoints(
     points.push({
       severity: share >= 10 ? 'high' : 'medium',
       title: `${scope.critical.toLocaleString('en-IN')} students are at risk on 3 or more fronts`,
-      detail: 'Start here: they are listed under "Students who need attention".',
+      detail: 'Start here: they are listed under "Students Who Need Support".',
       weight: 60 + share,
     });
   }

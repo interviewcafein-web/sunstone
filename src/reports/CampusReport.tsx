@@ -14,7 +14,7 @@ import { OpenIssuesPage } from '@/reports/Issues';
 import type { Issue } from '@/lib/issues';
 import type { PlacementsResponse } from '@/lib/placements';
 import { PlacementsPages } from '@/reports/Placements';
-import { HealthComparisonPage, InsightsPage } from '@/reports/Insights';
+import { BatchAcrossCampusesPage, HealthComparisonPage, InsightsPage } from '@/reports/Insights';
 import { UnusualScoresPage, type ReportFlaggedTest } from '@/reports/UnusualScores';
 import {
   INK,
@@ -186,6 +186,7 @@ export function CampusReport({ data }: { data: CampusReportData }) {
       <CampusPages data={data} kind="All-Campus Progress Report" withHeader summaryOnly />
       <ComparisonPage data={data} campuses={campuses} label={label} />
       <HealthComparisonPage insights={data.rows.map((row) => row.insight)} label={label} />
+      <BatchAcrossCampusesPage insights={data.rows.map((row) => row.insight)} label={label} />
       <UnusualScoresPage tests={flagged} label={label} showCampus />
       <DeliveryComparisonPage entries={delivery} label={label} />
       <OpenIssuesPage issues={data.issues ?? []} label={label} showCampus />

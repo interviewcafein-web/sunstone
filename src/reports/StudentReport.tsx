@@ -4,7 +4,14 @@ import type { StudentAssessmentsData, StudentMetrics } from '@/lib/assessments';
 import { activityWindows, mergeCalendars, streaksOf } from '@/lib/coding-profiles/activity';
 import { PLATFORMS } from '@/lib/coding-profiles/platforms';
 import type { CodingProfile, PlatformId } from '@/lib/coding-profiles/types';
-import { BAND_COLORS, DIMENSIONS, bandOf, type StudentInsight } from '@/lib/insights';
+import {
+  BAND_COLORS,
+  DIMENSIONS,
+  bandOf,
+  dimensionById,
+  type StudentInsight,
+} from '@/lib/insights';
+import { SUPPORT_LEVELS, type StudentAssessment } from '@/lib/recommendations';
 import { zoneById, zoneOf } from '@/lib/students/zones';
 import { AssessmentPages, AssessmentSections } from '@/reports/StudentAssessments';
 import {
@@ -33,6 +40,8 @@ export interface StudentReportData {
   profiles: CodingProfile[];
   /** The five fronts of the 360° view; only for students on the sheet, seen by staff. */
   insight?: StudentInsight;
+  /** Support level, strengths, focus areas and next steps, as on the student's page. */
+  guidance?: { assessment: StudentAssessment; peers?: string };
   /** The student's line in the LMS metrics (attendance, tests, AMCAT, exams). */
   metrics?: StudentMetrics;
   /** PRIME tests, AMCAT sittings, exams and attendance from the LMS. */
@@ -143,6 +152,9 @@ export function StudentReport({ data }: { data: StudentReportData }) {
           </View>
 
           {data.insight ? <FrontsStrip insight={data.insight} metrics={data.metrics} /> : null}
+          {data.guidance ? (
+            <GuidanceSection assessment={data.guidance.assessment} peers={data.guidance.peers} />
+          ) : null}
 
           <Text style={[base.sectionTitle, { marginTop: 16, marginBottom: 0 }]}>
             Coding practice
@@ -323,6 +335,107 @@ function FrontsStrip({ insight, metrics }: { insight: StudentInsight; metrics?: 
         ).join(' · ')}
         . Coding counts the best solved count on one DSA platform.
       </Text>
+    </View>
+  );
+}
+
+/** Support level, strengths, focus areas and the top next steps. */
+function GuidanceSection({ assessment, peers }: { assessment: StudentAssessment; peers?: string }) {
+  const level = SUPPORT_LEVELS[assessment.level];
+  const recs = assessment.recommendations.slice(0, 5);
+  const list = (items: StudentAssessment['strengths'], empty: string, color: string) =>
+    items.length === 0 ? (
+      <Text style={{ fontSize: 7.5, color: MUTED, marginTop: 3 }}>{empty}</Text>
+    ) : (
+      items.map((item) => (
+        <View key={item.dimension} style={{ flexDirection: 'row', marginTop: 3 }}>
+          <Text style={{ fontSize: 8, flexGrow: 1 }}>{item.label}</Text>
+          <Text style={{ fontSize: 8, fontWeight: 700 }}>{item.value}</Text>
+          {item.versusPeers ? (
+            <Text style={{ fontSize: 7, color, width: 62, textAlign: 'right' }}>
+              {item.versusPeers}
+            </Text>
+          ) : null}
+        </View>
+      ))
+    );
+  return (
+    <View style={{ marginTop: 14 }} wrap={false}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <Text style={[base.sectionTitle, { marginBottom: 0 }]}>Performance summary</Text>
+        <Text
+          style={{
+            fontSize: 8,
+            fontWeight: 700,
+            color: level.color,
+            backgroundColor: level.tint,
+            borderRadius: 8,
+            paddingVertical: 2,
+            paddingHorizontal: 7,
+          }}
+        >
+          {level.label}
+        </Text>
+        {assessment.reasons.length ? (
+          <Text style={{ fontSize: 7, color: MUTED }}>{assessment.reasons.join(' · ')}</Text>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View
+          style={{
+            flexGrow: 1,
+            flexBasis: 0,
+            backgroundColor: '#ecfdf5',
+            borderRadius: 6,
+            padding: 8,
+          }}
+        >
+          <Text style={{ fontSize: 8.5, fontWeight: 700, color: '#047857' }}>Key strengths</Text>
+          {list(assessment.strengths, 'No front in the doing-well band yet.', '#047857')}
+        </View>
+        <View
+          style={{
+            flexGrow: 1,
+            flexBasis: 0,
+            backgroundColor: '#fffbeb',
+            borderRadius: 6,
+            padding: 8,
+          }}
+        >
+          <Text style={{ fontSize: 8.5, fontWeight: 700, color: '#b45309' }}>Focus areas</Text>
+          {list(assessment.focus, 'Nothing below the doing-well mark.', '#b91c1c')}
+        </View>
+      </View>
+      {recs.length ? (
+        <View style={{ marginTop: 8 }}>
+          <Text style={{ fontSize: 8.5, fontWeight: 700 }}>Recommended next steps</Text>
+          {recs.map((rec, index) => (
+            <View key={rec.title} style={{ flexDirection: 'row', gap: 5, marginTop: 3.5 }}>
+              <View
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 2.5,
+                  marginTop: 2.5,
+                  backgroundColor: rec.dimension ? dimensionById(rec.dimension).color : MUTED,
+                }}
+              />
+              <Text style={{ fontSize: 7.8, flex: 1 }}>
+                <Text style={{ fontWeight: 700 }}>
+                  {index + 1}. {rec.title}
+                  {rec.priority === 'high' ? ' (high priority)' : ''}.{' '}
+                </Text>
+                <Text style={{ color: '#334155' }}>{rec.action}</Text>
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {peers ? (
+        <Text style={{ fontSize: 6.5, color: MUTED, marginTop: 4 }}>
+          "vs batch" compares with {peers}.
+        </Text>
+      ) : null}
     </View>
   );
 }

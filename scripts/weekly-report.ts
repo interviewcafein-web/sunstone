@@ -22,6 +22,8 @@ import { formatPay } from '../src/lib/placements';
 import { sendEmails, type Email } from '../api/_email';
 import { listStudents } from '../api/_roster';
 import { cohortLabel } from '../src/lib/cohorts';
+import { assessStudent, supportLevelOf } from '../src/lib/recommendations';
+import { MIN_COVERAGE, compareGroups, measureValue, weakCell } from '../src/lib/comparability';
 import { categoryLabel, priorityOf, statusOf } from '../src/lib/issues';
 import type { PlatformSummary } from '../src/lib/coding-profiles/summaries';
 import {
@@ -283,12 +285,39 @@ function pains(points: PainPoint[]) {
   );
 }
 
-function comparison(groups: GroupStats[], noun: string) {
+/**
+ * Campuses (or batches) on the standard measures (src/lib/comparability.ts): the reference row
+ * first, each front's average with the share at risk under it, weak comparisons flagged.
+ */
+function comparison(
+  groups: GroupStats[],
+  noun: string,
+  reference: GroupStats,
+  referenceLabel: string
+) {
   const sorted = [...groups].sort((a, b) => (b.overall ?? -1) - (a.overall ?? -1));
-  const cell = (value: number | null, color: string, suffix = '') =>
+  const cell = (value: number | null, color: string, suffix = '', note = '') =>
     value === null
       ? '<span style="color:#cbd5e1">—</span>'
-      : `<span style="display:inline-block;min-width:34px;padding:2px 6px;border-radius:6px;background:${color}1a;color:${color};font-weight:bold">${value}${suffix}</span>`;
+      : `<span style="display:inline-block;min-width:34px;padding:2px 6px;border-radius:6px;background:${color}1a;color:${color};font-weight:bold">${value}${suffix}</span>${note ? `<div style="font-size:10px;color:#94a3b8;margin-top:2px">${escape(note)}</div>` : ''}`;
+  const line = (group: GroupStats, label: string) => [
+    label,
+    cell(group.overall, overallColor(group.overall)),
+    ...DIMENSIONS.map((dimension) => {
+      const avg = group.dims[dimension.id].avg;
+      const weak = weakCell(group, dimension.id);
+      return cell(
+        avg,
+        bandColor(bandOf(dimension, avg)),
+        dimension.suffix,
+        avg === null
+          ? ''
+          : weak
+            ? `⚠ ${weak}`
+            : `${measureValue(group, dimension.id, 'risk')}% at risk`
+      );
+    }),
+  ];
   return section(
     `${noun} comparison`,
     table(
@@ -297,19 +326,20 @@ function comparison(groups: GroupStats[], noun: string) {
         { label: 'Overall', align: 'center' },
         ...DIMENSIONS.map((dimension) => ({ label: dimension.short, align: 'center' as const })),
       ],
-      sorted.map((group, index) => [
-        `<span style="color:#94a3b8">${index + 1}.</span> <b>${escape(group.key)}</b><div style="font-size:11px;color:#64748b">${group.students} students</div>`,
-        cell(group.overall, overallColor(group.overall)),
-        ...DIMENSIONS.map((dimension) =>
-          cell(
-            group.dims[dimension.id].avg,
-            bandColor(bandOf(dimension, group.dims[dimension.id].avg)),
-            dimension.suffix
+      [
+        line(
+          reference,
+          `<b>${escape(referenceLabel)}</b><div style="font-size:11px;color:#64748b">${reference.students} students · reference</div>`
+        ),
+        ...sorted.map((group, index) =>
+          line(
+            group,
+            `<span style="color:#94a3b8">${index + 1}.</span> <b>${escape(group.key)}</b><div style="font-size:11px;color:#64748b">${group.students} students</div>`
           )
         ),
-      ])
+      ]
     ),
-    'Green doing well, amber average, red at risk.'
+    `Green doing well, amber average, red at risk; the same thresholds on every campus. Students without data on a front are left out of it; ⚠ marks under ${MIN_COVERAGE}% coverage or under 5 students.`
   );
 }
 
@@ -330,7 +360,7 @@ function people(rows: StudentInsight[], showCampus: boolean) {
     .sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0))
     .slice(0, 5);
   const flagged = rows
-    .filter((row) => row.risks.length >= 2)
+    .filter((row) => supportLevelOf(row) === 'support')
     .sort((a, b) => b.risks.length - a.risks.length || (a.overall ?? 100) - (b.overall ?? 100));
   const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
 
@@ -363,9 +393,9 @@ function people(rows: StudentInsight[], showCampus: boolean) {
       : '') +
     (flagged.length
       ? section(
-          '🚩 Students Who Need Attention',
+          '🚩 Students Who Need Support',
           table(
-            [{ label: 'Student' }, { label: 'At Risk On' }],
+            [{ label: 'Student' }, { label: 'At Risk On' }, { label: 'Next Step' }],
             flagged
               .slice(0, 8)
               .map((row) => [
@@ -373,9 +403,10 @@ function people(rows: StudentInsight[], showCampus: boolean) {
                 row.risks
                   .map((id) => pill(DIMENSIONS.find((d) => d.id === id)!.short, BAND.risk))
                   .join(' '),
+                `<span style="font-size:12px;color:#334155">${escape(assessStudent(row).recommendations[0]?.title ?? '')}</span>`,
               ])
           ),
-          `${flagged.length.toLocaleString('en-IN')} students are at risk on two fronts or more${flagged.length > 8 ? '; the full list is in Vertex' : ''}.`
+          `${flagged.length.toLocaleString('en-IN')} students need support: at risk on two fronts or more, or an overall score under 40${flagged.length > 8 ? '; the full list, with next steps, is in Vertex' : ''}.`
         )
       : '')
   );
@@ -693,7 +724,14 @@ function reportEmail(
       openIssues(options.issues, !options.campus) +
       pains(points) +
       fronts(scope, options.benchmark) +
-      (groups.length > 1 ? comparison(groups, noun) : '') +
+      (groups.length > 1
+        ? comparison(
+            groups,
+            noun,
+            options.benchmark ?? scope,
+            options.benchmark ? 'All Campuses' : title
+          )
+        : '') +
       (options.deliveryAll
         ? deliveryComparison(options.deliveryAll)
         : deliverySection(options.delivery)) +
@@ -769,7 +807,8 @@ const overall = reportEmail(all, insights, campusGroups, {
 const campusReports = campusGroups.map((group) => {
   const rows = insights.filter((row) => row.student.campus === group.key);
   const campus = campusByName.get(group.key);
-  const batches = groupBy(rows, (row) => row.student.batch).filter((batch) => batch.students >= 5);
+  // Batches by program and admission year, the same keys as the website and PDFs.
+  const batches = compareGroups(rows, 'batch');
   return {
     name: group.key,
     id: campus ? Number(campus.id) : null,

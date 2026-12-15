@@ -5,6 +5,8 @@
 import { Page, Text, View } from '@react-pdf/renderer';
 
 import { cohortLabel } from '@/lib/cohorts';
+import { supportLevelOf } from '@/lib/recommendations';
+import { DEFINITIONS, cohortOf, measureValue, sharedCohorts, weakCell } from '@/lib/comparability';
 import {
   BAND_COLORS,
   DIMENSIONS,
@@ -43,10 +45,10 @@ const SEVERITY: Record<Severity, { label: string; color: string }> = {
 
 const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
-/** Students at risk on two fronts or more, most fronts first. */
+/** Students who need support (src/lib/recommendations.ts), most fronts at risk first. */
 export const needsAttention = (rows: StudentInsight[]) =>
   rows
-    .filter((row) => row.risks.length >= 2)
+    .filter((row) => supportLevelOf(row) === 'support')
     .sort((a, b) => b.risks.length - a.risks.length || (a.overall ?? 100) - (b.overall ?? 100));
 
 /** Highest overall among students with data on three fronts or more. */
@@ -132,10 +134,10 @@ export function InsightsPage({
 
       <View style={{ flexDirection: 'row', gap: 14, marginTop: 14 }} wrap={false}>
         <StudentList
-          title="Students Who Need Attention"
-          caption={`At risk on two fronts or more, most fronts first. ${formatNumber(attention.length)} students${attention.length > listSize ? `, first ${listSize} shown` : ''}.`}
+          title="Students Who Need Support"
+          caption={`At risk on two fronts or more, or overall under 40. ${formatNumber(attention.length)} students${attention.length > listSize ? `, first ${listSize} shown` : ''}.`}
           rows={attention.slice(0, listSize)}
-          empty="No student is at risk on two fronts or more."
+          empty="No student needs support right now."
           showCampus={showCampus}
           accent="#dc2626"
         />
@@ -455,9 +457,7 @@ export function HealthComparisonPage({
               width={widths.front}
               text={stats.avg === null ? null : frontValue(dimension, stats.avg)}
               color={BAND_COLORS[bandOf(dimension, stats.avg)]}
-              note={
-                stats.avg !== null && stats.coverage < 60 ? `${stats.coverage}% data` : undefined
-              }
+              note={cellNote(group, dimension.id)}
             />
           );
         })}
@@ -490,8 +490,9 @@ export function HealthComparisonPage({
         <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 16 }}>
           <Text style={{ fontSize: 16, fontWeight: 800 }}>Campus Comparison: 360°</Text>
           <Text style={{ fontSize: 8.5, color: MUTED, marginTop: 3 }}>
-            Average on each front, highest overall first. A small note under a cell means fewer than
-            60% of the campus have data on that front.
+            Average on each front, highest overall first, with the share at risk under it. A warning
+            instead means a weak comparison: under 60% of the campus, or under 5 students, have data
+            on that front.
           </Text>
         </View>
         <BandLegend />
@@ -524,6 +525,170 @@ export function HealthComparisonPage({
       </View>
       {row(everyone, null)}
       {campuses.map((group, index) => row(group, index))}
+      <Definitions />
+      <ReportFooter label={label} />
+    </Page>
+  );
+}
+
+/** Under a front's average: a weak-comparison warning, or the share of students at risk. */
+function cellNote(group: GroupStats, dimension: DimensionId) {
+  if (group.dims[dimension].avg === null) return undefined;
+  const weak = weakCell(group, dimension);
+  if (weak) return `! ${weak}`;
+  return `${measureValue(group, dimension, 'risk')}% at risk`;
+}
+
+/** The standard definitions behind every comparison (src/lib/comparability.ts). */
+function Definitions() {
+  return (
+    <View
+      wrap={false}
+      style={{ marginTop: 12, backgroundColor: '#f8fafc', borderRadius: 6, padding: 8 }}
+    >
+      <Text style={{ fontSize: 8, fontWeight: 700, marginBottom: 3 }}>How these are measured</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {DEFINITIONS.map((item) => (
+          <Text
+            key={item.term}
+            style={{ width: '50%', fontSize: 6.8, color: MUTED, marginTop: 2, paddingRight: 8 }}
+          >
+            <Text style={{ fontWeight: 700, color: INK }}>{item.term}: </Text>
+            {item.text}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The same batch (program and admission year) lined up across the campuses that have it: the
+ * like-for-like comparison. Campuses with fewer than 5 students in the batch are left out.
+ */
+export function BatchAcrossCampusesPage({
+  insights,
+  label,
+}: {
+  insights: StudentInsight[];
+  label: string;
+}) {
+  const cohorts = sharedCohorts(insights);
+  if (cohorts.length === 0) return null;
+  const widths = { campus: 232, students: 50, overall: 66, front: 72 };
+  const head = { fontSize: 7, fontWeight: 700, color: MUTED, letterSpacing: 0.4 } as const;
+
+  return (
+    <Page
+      size="A4"
+      orientation="landscape"
+      style={[base.page, { paddingTop: 28, paddingHorizontal: 32 }]}
+      wrap
+    >
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}
+      >
+        <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 16 }}>
+          <Text style={{ fontSize: 16, fontWeight: 800 }}>Same Batch Across Campuses</Text>
+          <Text style={{ fontSize: 8.5, color: MUTED, marginTop: 3 }}>
+            Each batch found at two campuses or more, campus by campus, highest overall first. The
+            first line of each is the batch across all its campuses; the figure under Overall is the
+            gap to it.
+          </Text>
+        </View>
+        <BandLegend />
+      </View>
+      <View
+        fixed
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 6,
+          paddingHorizontal: 4,
+          marginTop: 10,
+          borderBottomWidth: 1,
+          borderBottomColor: INK,
+        }}
+      >
+        <Text style={[head, { width: widths.campus }]}>BATCH / CAMPUS</Text>
+        <Text style={[head, { width: widths.students, textAlign: 'right', paddingRight: 6 }]}>
+          STUDENTS
+        </Text>
+        <Text style={[head, { width: widths.overall, textAlign: 'center' }]}>OVERALL</Text>
+        {DIMENSIONS.map((dimension) => (
+          <Text key={dimension.id} style={[head, { width: widths.front, textAlign: 'center' }]}>
+            {dimension.short.toUpperCase()}
+          </Text>
+        ))}
+      </View>
+      {cohorts.map(({ cohort, campuses }) => {
+        const names = new Set(campuses.map((group) => group.key));
+        const total = groupStats(
+          cohort,
+          insights.filter((row) => names.has(row.student.campus) && cohortOf(row) === cohort)
+        );
+        const line = (group: GroupStats, first: boolean) => {
+          const gap =
+            !first && group.overall !== null && total.overall !== null
+              ? group.overall - total.overall
+              : null;
+          return (
+            <View
+              key={`${cohort}-${group.key}-${first}`}
+              wrap={false}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 2.5,
+                paddingHorizontal: 4,
+                backgroundColor: first ? '#f1f5f9' : 'white',
+                borderBottomWidth: 0.5,
+                borderBottomColor: LINE,
+              }}
+            >
+              <Text
+                style={{
+                  width: widths.campus,
+                  fontWeight: first ? 800 : 500,
+                  paddingLeft: first ? 0 : 10,
+                  paddingRight: 8,
+                }}
+              >
+                {first ? cohort : group.key}
+              </Text>
+              <Text style={{ width: widths.students, textAlign: 'right', paddingRight: 6 }}>
+                {formatNumber(group.students)}
+              </Text>
+              <BandCell
+                width={widths.overall}
+                text={group.overall === null ? null : String(group.overall)}
+                color={overallColor(group.overall)}
+                note={gap === null ? undefined : `${gap > 0 ? '+' : ''}${gap} vs batch`}
+                strong
+              />
+              {DIMENSIONS.map((dimension) => {
+                const stats = group.dims[dimension.id];
+                return (
+                  <BandCell
+                    key={dimension.id}
+                    width={widths.front}
+                    text={stats.avg === null ? null : frontValue(dimension, stats.avg)}
+                    color={BAND_COLORS[bandOf(dimension, stats.avg)]}
+                    note={cellNote(group, dimension.id)}
+                  />
+                );
+              })}
+            </View>
+          );
+        };
+        return (
+          <View key={cohort} style={{ marginTop: 6 }}>
+            {line(total, true)}
+            {campuses.map((group) => line(group, false))}
+          </View>
+        );
+      })}
+      <Definitions />
       <ReportFooter label={label} />
     </Page>
   );

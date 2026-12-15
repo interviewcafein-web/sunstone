@@ -40,6 +40,23 @@ import { ZONES } from '@/lib/students/zones';
 import { chartColors, useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { cohortLabel } from '@/lib/cohorts';
+import { assessStudent, SUPPORT_LEVELS, supportLevelOf } from '@/lib/recommendations';
+import {
+  COMPARE_BY,
+  DEFINITIONS,
+  MEASURES,
+  compareGroups,
+  formatMeasure,
+  keyOf,
+  measureValue,
+  overallValue,
+  ranks,
+  weakCell,
+  type CompareBy,
+  type Measure,
+} from '@/lib/comparability';
+import { ExportButtons } from '@/components/common/ExportButtons';
+import type { ExportColumn } from '@/lib/exportTable';
 
 const panel = 'shadow-card bg-surface rounded-2xl border border-slate-200';
 
@@ -143,9 +160,11 @@ export function InsightsBody({
   // The comparison is always open, after the pain points, programs and tests.
   const comparison = groups.length > 1 && (
     <ComparisonHeatmap
-      groups={groups}
+      rows={scoped}
+      byCampus={byCampus}
+      reference={benchmark ?? scope}
+      referenceLabel={benchmark ? 'All Campuses' : byCampus ? 'All Campuses' : scopeName}
       logos={byCampus ? logos : undefined}
-      noun={byCampus ? 'Campus' : 'Batch'}
       onPick={onPick}
     />
   );
@@ -419,39 +438,92 @@ function BandBar({ good, ok, risk }: { good: number; ok: number; risk: number })
 
 type SortKey = 'overall' | 'students' | 'critical' | DimensionId;
 
-/** Campuses (or batches) down the side, the five fronts across, each cell coloured by health. */
 /** Rows shown before "Show All". */
 const FIRST_ROWS = 10;
 
+/** Cell colour for a measure: bands for averages, fixed cut-offs for shares and gaps. */
+function measureColor(dimension: Dimension | null, measure: Measure, value: number | null) {
+  if (value === null) return BAND_COLORS.none;
+  if (measure === 'avg') {
+    return dimension ? BAND_COLORS[bandOf(dimension, value)] : overallColor(value);
+  }
+  if (measure === 'good') {
+    return value >= 50 ? BAND_COLORS.good : value >= 25 ? BAND_COLORS.ok : BAND_COLORS.risk;
+  }
+  if (measure === 'risk') {
+    return value <= 10 ? BAND_COLORS.good : value <= 25 ? BAND_COLORS.ok : BAND_COLORS.risk;
+  }
+  return value >= 3 ? BAND_COLORS.good : value <= -3 ? BAND_COLORS.risk : BAND_COLORS.none;
+}
+
+/**
+ * Campuses or batches side by side on one standard set of measures (src/lib/comparability.ts):
+ * the same fronts and thresholds, a choice of measure, a reference row, weak comparisons flagged,
+ * and the same batch lined up across campuses.
+ */
 function ComparisonHeatmap({
-  groups,
+  rows,
+  byCampus,
+  reference,
+  referenceLabel,
   logos,
-  noun,
   onPick,
 }: {
-  groups: GroupStats[];
+  rows: StudentInsight[];
+  /** Every campus in view (otherwise one campus, compared by batch). */
+  byCampus: boolean;
+  /** The figures each row is compared with ("vs Reference" and the pinned row). */
+  reference: GroupStats;
+  referenceLabel: string;
   /** Campus name → logo, when the rows are campuses. */
   logos?: Map<string, string | null>;
-  noun: string;
   onPick: (key: string) => void;
 }) {
+  const options: CompareBy[] = byCampus ? ['campus', 'cohort', 'campus_cohort'] : ['batch'];
+  const [by, setBy] = useState<CompareBy>(options[0]);
+  const [measure, setMeasure] = useState<Measure>('avg');
   const [sort, setSort] = useState<SortKey>('overall');
   const [all, setAll] = useState(false);
+  const [showDefinitions, setShowDefinitions] = useState(false);
+  const noun = COMPARE_BY[by].noun;
+
+  const groups = useMemo(() => compareGroups(rows, by), [rows, by]);
+  // Where a row leads: a campus opens it; a batch in one campus filters to its admission year.
+  const pickOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      const key = keyOf(by, row);
+      if (map.has(key)) continue;
+      if (by === 'campus') map.set(key, row.student.campus);
+      else if (by === 'batch' && row.student.batch) map.set(key, String(row.student.batch));
+    }
+    return map;
+  }, [rows, by]);
+
   const valueOf = (group: GroupStats, key: SortKey) =>
-    key === 'overall'
-      ? group.overall
-      : key === 'students'
-        ? group.students
-        : key === 'critical'
-          ? (group.critical / group.students) * 100
-          : group.dims[key].avg;
+    key === 'students'
+      ? group.students
+      : key === 'critical'
+        ? (group.critical / group.students) * 100
+        : key === 'overall'
+          ? overallValue(group, measure, reference)
+          : measureValue(group, key, measure, reference);
+  const lowFirst = (key: SortKey) =>
+    key === 'critical' || (key !== 'students' && measure === 'risk' && key !== 'overall');
   const sorted = [...groups].sort((a, b) => {
     const x = valueOf(a, sort);
     const y = valueOf(b, sort);
     if (x === null) return 1;
     if (y === null) return -1;
-    return sort === 'critical' ? x - y : y - x;
+    return lowFirst(sort) ? x - y : y - x;
   });
+  const rankMaps = useMemo(
+    () =>
+      Object.fromEntries(
+        DIMENSIONS.map((d) => [d.id, ranks(groups, d.id, measure, reference)])
+      ) as Record<DimensionId, Map<string, number>>,
+    [groups, measure, reference]
+  );
 
   const header = (key: SortKey, label: string, title?: string) => (
     <th key={key} scope="col" className="px-2 py-2 font-medium">
@@ -470,18 +542,219 @@ function ComparisonHeatmap({
     </th>
   );
 
+  const exportColumns: ExportColumn<GroupStats>[] = [
+    { header: noun, value: (group) => group.key },
+    { header: 'Students', value: (group) => group.students },
+    { header: 'Overall', value: (group) => group.overall },
+    {
+      header: `Overall vs ${referenceLabel}`,
+      value: (group) => overallValue(group, 'gap', reference),
+    },
+    ...DIMENSIONS.flatMap((d): ExportColumn<GroupStats>[] => [
+      { header: `${d.short} Average`, value: (group) => group.dims[d.id].avg },
+      { header: `${d.short} % Doing Well`, value: (group) => measureValue(group, d.id, 'good') },
+      { header: `${d.short} % At Risk`, value: (group) => measureValue(group, d.id, 'risk') },
+      {
+        header: `${d.short} vs ${referenceLabel}`,
+        value: (group) => measureValue(group, d.id, 'gap', reference),
+      },
+      { header: `${d.short} Coverage %`, value: (group) => group.dims[d.id].coverage },
+    ]),
+    {
+      header: 'At Risk on 3+ Fronts %',
+      value: (group) => Math.round((group.critical / group.students) * 100),
+    },
+  ];
+
+  const line = (group: GroupStats, index: number | null) => {
+    const isReference = index === null;
+    const pick = isReference ? undefined : pickOf.get(group.key);
+    return (
+      <tr
+        key={isReference ? '__reference' : group.key}
+        onClick={pick ? () => onPick(pick) : undefined}
+        className={cn(
+          'border-b border-slate-100 transition-colors last:border-0',
+          isReference
+            ? 'border-b-2 border-b-slate-300 bg-slate-100/70'
+            : cn(
+                'animate-rise',
+                pick && 'hover:bg-brand-50/60 cursor-pointer',
+                index % 2 === 1 && 'bg-slate-50/50'
+              )
+        )}
+        style={isReference ? undefined : { animationDelay: `${Math.min(index, 12) * 35}ms` }}
+      >
+        <th scope="row" className="px-4 py-2.5 text-left font-semibold text-slate-800">
+          <span className="flex items-center gap-2">
+            <span className="w-5 text-xs font-medium text-slate-400 tabular-nums">
+              {isReference ? '' : index + 1}
+            </span>
+            {logos && by === 'campus' && !isReference && (
+              <CampusLogo
+                name={group.key}
+                logo={logos.get(group.key)}
+                className="size-8 rounded-lg"
+              />
+            )}
+            <span className="max-w-64 truncate" title={group.key}>
+              {isReference ? referenceLabel : group.key}
+            </span>
+            {pick && <ChevronRight className="size-3.5 text-slate-300" aria-hidden />}
+          </span>
+        </th>
+        <td className="px-2 text-center text-slate-600 tabular-nums">
+          {group.students.toLocaleString('en-IN')}
+        </td>
+        <td className="px-2">
+          {isReference && measure === 'gap' ? (
+            <HeatCell value={group.overall} color={overallColor(group.overall)} strong />
+          ) : (
+            <HeatCell
+              value={overallValue(group, measure, reference)}
+              color={
+                measure === 'gap'
+                  ? measureColor(null, 'gap', overallValue(group, 'gap', reference))
+                  : overallColor(group.overall)
+              }
+              text={formatMeasure(
+                null,
+                measure === 'gap' ? 'gap' : 'avg',
+                overallValue(group, measure, reference)
+              )}
+              strong
+            />
+          )}
+        </td>
+        {DIMENSIONS.map((dimension) => {
+          // The reference row always shows its own figure (a gap to itself is zero).
+          const cellMeasure = isReference && measure === 'gap' ? 'avg' : measure;
+          const value = measureValue(group, dimension.id, cellMeasure, reference);
+          const weak = weakCell(group, dimension.id);
+          const rank = isReference ? undefined : rankMaps[dimension.id].get(group.key);
+          return (
+            <td key={dimension.id} className="px-1.5">
+              <HeatCell
+                value={value}
+                color={measureColor(dimension, cellMeasure, value)}
+                text={formatMeasure(dimension, cellMeasure, value)}
+                note={
+                  weak
+                    ? `⚠ ${weak}`
+                    : rank && value !== null && groups.length > 2
+                      ? `#${rank} of ${rankMaps[dimension.id].size}`
+                      : undefined
+                }
+              />
+            </td>
+          );
+        })}
+        <td className="px-2 text-center">
+          <span
+            className={cn(
+              'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+              group.critical / group.students >= 0.1
+                ? 'bg-red-50 text-red-700'
+                : 'bg-slate-100 text-slate-600'
+            )}
+          >
+            {Math.round((group.critical / group.students) * 100)}%
+          </span>
+        </td>
+        <td className="px-3">
+          {group.attendanceWeeks.length > 1 ? (
+            <Sparkline values={group.attendanceWeeks} width={96} height={24} />
+          ) : (
+            <span className="text-xs text-slate-300">—</span>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <section className={cn(panel, 'overflow-hidden')}>
-      <div className="flex flex-wrap items-end justify-between gap-2 p-5 pb-3">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3 p-5 pb-3">
+        <div className="min-w-0">
           <h2 className="text-lg font-bold">{noun} Comparison</h2>
           <p className="text-sm text-slate-500">
-            Green is doing well, amber average, red at risk. Click a column to rank, a row to open
-            it.
+            The same fronts, thresholds and measures on every campus and batch. Click a column to
+            rank{pickOf.size ? ', a row to open it' : ''}. ⚠ marks a weak comparison (little data).
           </p>
         </div>
-        <Legend />
+        <ExportButtons
+          name={`Vertex ${noun} Comparison`}
+          sheet={`${noun} Comparison`.slice(0, 31)}
+          columns={exportColumns}
+          rows={[reference, ...sorted]}
+        />
       </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-3">
+        {options.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Compare">
+            <span className="mr-1 text-xs font-medium text-slate-500">Compare</span>
+            {options.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={by === id}
+                onClick={() => {
+                  setBy(id);
+                  setAll(false);
+                }}
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 text-xs font-semibold transition',
+                  by === id
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'bg-surface border-slate-200 text-slate-600 hover:border-slate-300'
+                )}
+              >
+                {COMPARE_BY[id].label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Measure">
+          <span className="mr-1 text-xs font-medium text-slate-500">Show</span>
+          {MEASURES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              title={item.id === 'gap' ? `Points above or below ${referenceLabel}` : item.hint}
+              aria-pressed={measure === item.id}
+              onClick={() => setMeasure(item.id)}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 text-xs font-semibold transition',
+                measure === item.id
+                  ? 'border-slate-800 bg-slate-800 text-white dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900'
+                  : 'bg-surface border-slate-200 text-slate-600 hover:border-slate-300'
+              )}
+            >
+              {item.id === 'gap' ? `vs ${referenceLabel}` : item.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowDefinitions(!showDefinitions)}
+          aria-expanded={showDefinitions}
+          className="text-brand-700 dark:text-brand-300 inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+        >
+          <Info className="size-3.5" aria-hidden />
+          How These Are Measured
+        </button>
+        {measure === 'avg' && <Legend />}
+      </div>
+      {showDefinitions && (
+        <dl className="mx-5 mb-3 grid gap-x-6 gap-y-1.5 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-2">
+          {DEFINITIONS.map((item) => (
+            <div key={item.term}>
+              <dt className="inline font-semibold text-slate-700">{item.term}: </dt>
+              <dd className="inline text-slate-600">{item.text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
           <thead>
@@ -505,76 +778,17 @@ function ComparisonHeatmap({
             </tr>
           </thead>
           <tbody>
-            {(all ? sorted : sorted.slice(0, FIRST_ROWS)).map((group, index) => (
-              <tr
-                key={group.key}
-                onClick={() => onPick(group.key)}
-                className={cn(
-                  'animate-rise hover:bg-brand-50/60 cursor-pointer border-b border-slate-100 transition-colors last:border-0',
-                  index % 2 === 1 && 'bg-slate-50/50'
-                )}
-                style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
-              >
-                <th scope="row" className="px-4 py-2.5 text-left font-semibold text-slate-800">
-                  <span className="flex items-center gap-2">
-                    <span className="w-5 text-xs font-medium text-slate-400 tabular-nums">
-                      {index + 1}
-                    </span>
-                    {logos && (
-                      <CampusLogo
-                        name={group.key}
-                        logo={logos.get(group.key)}
-                        className="size-8 rounded-lg"
-                      />
-                    )}
-                    <span className="max-w-64 truncate" title={group.key}>
-                      {group.key}
-                    </span>
-                    <ChevronRight className="size-3.5 text-slate-300" aria-hidden />
-                  </span>
-                </th>
-                <td className="px-2 text-center text-slate-600 tabular-nums">
-                  {group.students.toLocaleString('en-IN')}
-                </td>
-                <td className="px-2">
-                  <HeatCell value={group.overall} color={overallColor(group.overall)} strong />
-                </td>
-                {DIMENSIONS.map((dimension) => {
-                  const stats = group.dims[dimension.id];
-                  return (
-                    <td key={dimension.id} className="px-1.5">
-                      <HeatCell
-                        value={stats.avg}
-                        suffix={dimension.suffix}
-                        color={BAND_COLORS[bandOf(dimension, stats.avg)]}
-                        note={stats.coverage < 60 ? `${stats.coverage}% data` : undefined}
-                      />
-                    </td>
-                  );
-                })}
-                <td className="px-2 text-center">
-                  <span
-                    className={cn(
-                      'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
-                      group.critical / group.students >= 0.1
-                        ? 'bg-red-50 text-red-700'
-                        : 'bg-slate-100 text-slate-600'
-                    )}
-                  >
-                    {Math.round((group.critical / group.students) * 100)}%
-                  </span>
-                </td>
-                <td className="px-3">
-                  {group.attendanceWeeks.length > 1 ? (
-                    <Sparkline values={group.attendanceWeeks} width={96} height={24} />
-                  ) : (
-                    <span className="text-xs text-slate-300">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {line(reference, null)}
+            {(all ? sorted : sorted.slice(0, FIRST_ROWS)).map((group, index) => line(group, index))}
           </tbody>
         </table>
+        {sorted.length === 0 && (
+          <p className="p-5 text-sm text-slate-500">
+            {by === 'cohort'
+              ? 'No batch has 5 students or more here.'
+              : `No ${noun.toLowerCase()} has 5 students or more here.`}
+          </p>
+        )}
       </div>
       {sorted.length > FIRST_ROWS && (
         <div className="border-t border-slate-100 px-5 py-2.5">
@@ -583,9 +797,7 @@ function ComparisonHeatmap({
             onClick={() => setAll((value) => !value)}
             className="text-brand-700 dark:text-brand-300 text-sm font-semibold hover:underline"
           >
-            {all
-              ? 'Show Fewer'
-              : `Show All ${sorted.length} ${noun === 'Campus' ? 'Campuses' : `${noun}es`}`}
+            {all ? 'Show Fewer' : `Show All ${sorted.length} ${COMPARE_BY[by].plural}`}
           </button>
         </div>
       )}
@@ -608,12 +820,15 @@ function HeatCell({
   suffix = '',
   note,
   strong = false,
+  text,
 }: {
   value: number | null;
   color: string;
   suffix?: string;
   note?: string;
   strong?: boolean;
+  /** Shown in place of value + suffix. */
+  text?: string;
 }) {
   if (value === null) {
     return <div className="rounded-lg py-2 text-center text-slate-300">—</div>;
@@ -626,8 +841,7 @@ function HeatCell({
       <span
         className={cn('tabular-nums', strong ? 'text-base font-bold' : 'text-sm font-semibold')}
       >
-        {value}
-        {suffix}
+        {text ?? `${value}${suffix}`}
       </span>
       {note && <span className="block text-[9px] font-medium opacity-70">{note}</span>}
     </div>
@@ -813,7 +1027,15 @@ function ScoreChips({ row }: { row: StudentInsight }) {
   );
 }
 
-function StudentLine({ row, rank }: { row: StudentInsight; rank: number }) {
+function StudentLine({
+  row,
+  rank,
+  nextStep,
+}: {
+  row: StudentInsight;
+  rank: number;
+  nextStep?: string;
+}) {
   return (
     <li className="flex items-start gap-3 py-2.5">
       <span className="mt-2 w-5 text-right text-xs text-slate-400 tabular-nums">{rank}</span>
@@ -839,6 +1061,12 @@ function StudentLine({ row, rank }: { row: StudentInsight; rank: number }) {
         <div className="mt-1">
           <ScoreChips row={row} />
         </div>
+        {nextStep && (
+          <p className="mt-1 text-xs text-slate-600">
+            <span className="font-semibold">Next step: </span>
+            {nextStep}
+          </p>
+        )}
       </div>
       <span
         className="mt-1 rounded-lg px-2 py-1 text-sm font-bold tabular-nums"
@@ -853,24 +1081,66 @@ function StudentLine({ row, rank }: { row: StudentInsight; rank: number }) {
 
 function AttentionList({ rows, className }: { rows: StudentInsight[]; className?: string }) {
   const [count, setCount] = useState(10);
-  const flagged = rows
-    .filter((row) => row.risks.length >= 2)
-    .sort((a, b) => b.risks.length - a.risks.length || (a.overall ?? 100) - (b.overall ?? 100));
+  const [level, setLevel] = useState<'support' | 'watch'>('support');
+  const levels = useMemo(() => {
+    const grouped = { support: [] as StudentInsight[], watch: [] as StudentInsight[] };
+    for (const row of rows) {
+      const found = supportLevelOf(row);
+      if (found === 'support' || found === 'watch') grouped[found].push(row);
+    }
+    grouped.support.sort(
+      (a, b) => b.risks.length - a.risks.length || (a.overall ?? 100) - (b.overall ?? 100)
+    );
+    grouped.watch.sort((a, b) => (a.overall ?? 100) - (b.overall ?? 100));
+    return grouped;
+  }, [rows]);
+  const flagged = levels[level];
   return (
     <section className={cn(panel, 'p-5', className)}>
-      <h2 className="flex items-center gap-2 text-lg font-bold">
-        <AlertOctagon className="size-5 text-red-500" aria-hidden />
-        Students Who Need Attention
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <AlertOctagon className="size-5 text-red-500" aria-hidden />
+          Students Who Need Support
+        </h2>
+        <div className="flex gap-1" role="group" aria-label="Support level">
+          {(['support', 'watch'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={level === id}
+              onClick={() => {
+                setLevel(id);
+                setCount(10);
+              }}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                level === id ? 'text-white' : 'bg-surface border-slate-200 text-slate-600'
+              )}
+              style={
+                level === id
+                  ? { background: SUPPORT_LEVELS[id].color, borderColor: SUPPORT_LEVELS[id].color }
+                  : undefined
+              }
+            >
+              {SUPPORT_LEVELS[id].label} ({levels[id].length.toLocaleString('en-IN')})
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="text-sm text-slate-500">
-        At risk on two fronts or more, most fronts first. {flagged.length.toLocaleString('en-IN')}{' '}
-        students.
+        {SUPPORT_LEVELS[level].meaning} Each with the most pressing next step.
       </p>
       <ol className="cascade mt-2 divide-y divide-slate-100">
         {flagged.slice(0, count).map((row, index) => (
-          <StudentLine key={row.student.id} row={row} rank={index + 1} />
+          <StudentLine
+            key={row.student.id}
+            row={row}
+            rank={index + 1}
+            nextStep={assessStudent(row).recommendations[0]?.action}
+          />
         ))}
       </ol>
+      {flagged.length === 0 && <p className="mt-4 text-sm text-slate-500">Nobody at this level.</p>}
       {flagged.length > count && (
         <button
           type="button"

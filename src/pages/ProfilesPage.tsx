@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
@@ -38,7 +38,10 @@ import { useTour } from '@/hooks/useTour';
 import { useStudents } from '@/hooks/useStudents';
 import { useStudentAssessments, useStudentMetrics } from '@/lib/assessments';
 import { PlacementCard } from '@/components/students/PlacementCard';
-import { buildInsights } from '@/lib/insights';
+import { buildInsights, groupStats } from '@/lib/insights';
+import { assessStudent, type StudentAssessment } from '@/lib/recommendations';
+import { StudentGuidance } from '@/components/insights/StudentGuidance';
+import { useInsightRows } from '@/hooks/useInsightRows';
 import { useSession } from '@/lib/session';
 import {
   ProfileError,
@@ -157,6 +160,8 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
     results.some(({ query }) => query.isPending) ||
     (showCategories && (assessments.isPending || metrics.isPending));
   const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  // The Performance Summary card's result, so the PDF says exactly what the page says.
+  const [guidance, setGuidance] = useState<{ assessment: StudentAssessment; peers?: string }>();
   const downloadPdf = async () => {
     setPdfState('busy');
     try {
@@ -178,6 +183,7 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
         generatedAt: new Date(),
         profiles: loaded,
         insight,
+        guidance,
         metrics: student ? metrics.data?.students[student.slug] : undefined,
         assessments: assessments.data,
       });
@@ -308,6 +314,10 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
 
       {showCategories && <PlacementCard placements={assessments.data?.placements} />}
 
+      {showCategories && student && (
+        <GuidanceCard student={student} profiles={loaded} onReady={setGuidance} />
+      )}
+
       {category === 'coding' && (
         <div key="coding" className="animate-rise space-y-6">
           {/* Editing leads to the staff-only lookup page, so visitors without a login don't see it. */}
@@ -418,6 +428,47 @@ export function ProfileView({ name, handles, student, onSubmit, view, onView }: 
       )}
     </div>
   );
+}
+
+/**
+ * The student's support level and next steps, compared with their batch. Staff only: it reads
+ * the whole student list, which needs a login.
+ */
+function GuidanceCard({
+  student,
+  profiles,
+  onReady,
+}: {
+  student: Student;
+  profiles: CodingProfile[];
+  onReady: (value: { assessment: StudentAssessment; peers?: string }) => void;
+}) {
+  const metrics = useStudentMetrics();
+  const { rows } = useInsightRows();
+  const result = useMemo(() => {
+    if (!metrics.data) return null;
+    // Coding counts come from the profiles loaded on this page, as in the PDF.
+    const [insight] = buildInsights([student], metrics.data.students, (platform) => {
+      const profile = profiles.find((item) => item.platform === platform);
+      return profile && profile.solved !== null ? { value: profile.solved } : undefined;
+    });
+    const batchmates = rows.filter(
+      (row) =>
+        row.student.campus === student.campus &&
+        row.student.course === student.course &&
+        row.student.batch === student.batch
+    );
+    const peers = batchmates.length >= 5 ? groupStats('batch', batchmates) : undefined;
+    return {
+      assessment: assessStudent(insight, metrics.data.students[student.slug], peers),
+      peers: peers ? `the batch average (${peers.students} students)` : undefined,
+    };
+  }, [metrics.data, rows, student, profiles]);
+  useEffect(() => {
+    if (result) onReady(result);
+  }, [result, onReady]);
+  if (!result) return null;
+  return <StudentGuidance assessment={result.assessment} batchLabel={result.peers} />;
 }
 
 interface BreadcrumbsProps {
