@@ -1,6 +1,8 @@
 // The Team page: who has access and to what. Super admins and HQ only.
 //
 //   GET  /api/team                                          members + campuses to choose from
+//   GET  /api/team?view=activity&from=YYYY-MM-DD&to=YYYY-MM-DD
+//                         sign-ins, sign-outs and days of use in that range (India dates)
 //   POST /api/team { action: 'save', email, name, designation, mobile, role, campusIds }
 //                                                                     add or change someone
 //   POST /api/team { action: 'remove', email }                        end someone's access
@@ -96,6 +98,74 @@ async function list(viewer: Viewer): Promise<Response> {
   return json(200, { members, campuses: await campuses(), assignable: ASSIGNABLE, me });
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Login Activity (api/_activity.ts): every sign-in and sign-out in the range and each day
+ * someone used Vertex. `available` is false until migration 034 has been applied.
+ */
+async function activity(url: URL): Promise<Response> {
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  const to = DAY.test(url.searchParams.get('to') ?? '') ? url.searchParams.get('to')! : today;
+  let from = DAY.test(url.searchParams.get('from') ?? '')
+    ? url.searchParams.get('from')!
+    : new Date(Date.parse(to) - 29 * 86_400_000).toISOString().slice(0, 10);
+  // At most a year at a time.
+  if (Date.parse(to) - Date.parse(from) > 366 * 86_400_000) {
+    from = new Date(Date.parse(to) - 366 * 86_400_000).toISOString().slice(0, 10);
+  }
+  try {
+    const [events, days] = await Promise.all([
+      db()`
+        select email, kind, method, client, device,
+               (extract(epoch from at) * 1000)::float8 as at
+        from staff_events
+        where (at at time zone 'Asia/Kolkata')::date between ${from}::date and ${to}::date
+        order by at desc limit 5000`,
+      db()`
+        select email, day::text as day, active_minutes, pages, client,
+               (extract(epoch from first_seen) * 1000)::float8 as first_seen,
+               (extract(epoch from last_seen) * 1000)::float8 as last_seen
+        from staff_activity_days
+        where day between ${from}::date and ${to}::date
+        order by day desc`,
+    ]);
+    // When tracking started, so the page can say there is no record before it.
+    const [since] = await db()`
+      select (extract(epoch from least((select min(at) from staff_events),
+                   (select min(first_seen) from staff_activity_days))) * 1000)::float8 as at`;
+    return json(200, {
+      available: true,
+      from,
+      to,
+      since: since?.at ? Number(since.at) : null,
+      events: events.map((row) => ({
+        email: String(row.email),
+        kind: row.kind as 'login' | 'logout',
+        method: row.method ? String(row.method) : null,
+        client: row.client ? String(row.client) : null,
+        device: row.device ? String(row.device) : null,
+        at: Number(row.at),
+      })),
+      days: days.map((row) => ({
+        email: String(row.email),
+        day: String(row.day),
+        minutes: Number(row.active_minutes),
+        pages: (row.pages ?? {}) as Record<string, number>,
+        client: row.client ? String(row.client) : null,
+        firstSeen: Number(row.first_seen),
+        lastSeen: Number(row.last_seen),
+      })),
+    });
+  } catch (error) {
+    // The tables do not exist yet (migration 034 not applied).
+    if (/staff_events|staff_activity_days/.test(String(error))) {
+      return json(200, { available: false, from, to, since: null, events: [], days: [] });
+    }
+    throw error;
+  }
+}
+
 async function save(viewer: Viewer, body: Record<string, unknown>): Promise<Response> {
   const email = normalizeEmail(typeof body.email === 'string' ? body.email : '');
   if (!isEmail(email)) return json(400, { error: 'Enter a valid email address.' });
@@ -186,7 +256,11 @@ async function handler(request: Request): Promise<Response> {
     return json(403, { error: 'Only super admins and HQ manage the team.' });
 
   try {
-    if (request.method === 'GET') return await list(viewer);
+    if (request.method === 'GET') {
+      const url = new URL(request.url);
+      if (url.searchParams.get('view') === 'activity') return await activity(url);
+      return await list(viewer);
+    }
     if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
     const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     if (body.action === 'save') return await save(viewer, body);

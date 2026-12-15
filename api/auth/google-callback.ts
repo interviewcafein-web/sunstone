@@ -24,6 +24,7 @@ import {
   unsign,
 } from '../_auth';
 import { db } from '../_db';
+import { recordEvent } from '../_activity';
 import { forApp } from '../_app';
 
 export const config = { runtime: 'edge' };
@@ -109,6 +110,7 @@ async function handler(request: Request): Promise<Response> {
     update staff set last_login_at = now(), picture = ${picture}, name = coalesce(name, ${name})
     where email = ${email}`.catch(() => undefined);
   forgetStaff(email);
+  await recordEvent(request, email, 'login', 'google', state!.a ? 'app' : 'web');
 
   const session = await createSession(email, 'google');
   if (state!.a) return appReturn(state!.a, { token: session }, [clearState]);

@@ -23,6 +23,7 @@ import {
   sessionCookie,
 } from '../_auth';
 import { db } from '../_db';
+import { recordEvent } from '../_activity';
 import { sendEmail, signInCodeEmail } from '../_email';
 import { forApp } from '../_app';
 
@@ -117,6 +118,7 @@ async function verify(
   await db()`delete from login_codes where email = ${email}`;
   if (!(await isStaff(email))) return wrong();
   await db()`update staff set last_login_at = now() where email = ${email}`;
+  await recordEvent(request, email, 'login', 'otp', app ? 'app' : 'web');
 
   const token = await createSession(email, 'otp');
   return json(200, app ? { user: email, token } : { user: email }, {

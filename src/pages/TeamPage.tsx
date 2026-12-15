@@ -21,6 +21,7 @@ import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/common/PageLoader';
+import { LoginActivity } from '@/components/team/LoginActivity';
 
 interface Member {
   email: string;
@@ -109,6 +110,7 @@ export default function TeamPage() {
   });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [notice, setNotice] = useState<string>();
+  const [tab, setTab] = useState<'members' | 'activity'>('members');
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['team'] });
 
@@ -227,156 +229,194 @@ export default function TeamPage() {
         </dl>
       </section>
 
-      {notice && (
-        <p
-          role="status"
-          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
-        >
-          <Check className="size-4" aria-hidden />
-          {notice}
-        </p>
-      )}
+      <div
+        role="tablist"
+        aria-label="Team views"
+        className="bg-surface inline-flex rounded-xl border border-slate-200 p-1"
+      >
+        {(
+          [
+            ['members', 'Members'],
+            ['activity', 'Login Activity'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              'rounded-lg px-4 py-1.5 text-sm font-semibold transition',
+              tab === id ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {draft && (
-        <MemberForm
-          draft={draft}
-          campuses={campuses}
-          assignable={assignable}
-          busy={save.isPending}
-          error={save.error?.message}
-          onChange={setDraft}
-          onCancel={() => setDraft(null)}
-          onSubmit={() => save.mutate(draft)}
-        />
-      )}
+      {tab === 'activity' ? (
+        <LoginActivity members={members} campuses={campuses} />
+      ) : (
+        <>
+          {notice && (
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+            >
+              <Check className="size-4" aria-hidden />
+              {notice}
+            </p>
+          )}
 
-      {remove.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {remove.error.message}
-        </p>
-      )}
+          {draft && (
+            <MemberForm
+              draft={draft}
+              campuses={campuses}
+              assignable={assignable}
+              busy={save.isPending}
+              error={save.error?.message}
+              onChange={setDraft}
+              onCancel={() => setDraft(null)}
+              onSubmit={() => save.mutate(draft)}
+            />
+          )}
 
-      <section className="shadow-card bg-surface overflow-hidden rounded-2xl border border-slate-200">
-        <ul className="divide-y divide-dotted divide-slate-300">
-          {members.map((member) => {
-            const Icon = ROLE_ICONS[member.role];
-            return (
-              <li
-                key={member.email}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5"
-              >
-                {member.picture ? (
-                  <img
-                    src={member.picture}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="size-9 shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <Avatar name={member.name ?? member.email} />
-                )}
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="truncate font-semibold">
-                    {member.name ?? member.email.split('@')[0]}
-                    {member.email === team.data.me && (
-                      <span className="ml-2 text-xs font-normal text-slate-500">(you)</span>
+          {remove.error && (
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {remove.error.message}
+            </p>
+          )}
+
+          <section className="shadow-card bg-surface overflow-hidden rounded-2xl border border-slate-200">
+            <ul className="divide-y divide-dotted divide-slate-300">
+              {members.map((member) => {
+                const Icon = ROLE_ICONS[member.role];
+                return (
+                  <li
+                    key={member.email}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5"
+                  >
+                    {member.picture ? (
+                      <img
+                        src={member.picture}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="size-9 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <Avatar name={member.name ?? member.email} />
                     )}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">
-                    {[member.designation, member.email, member.mobile].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                    ROLE_STYLES[member.role]
-                  )}
-                >
-                  <Icon className="size-3.5" aria-hidden />
-                  {ROLE_LABELS[member.role]}
-                </span>
-                <div className="min-w-0 basis-64 text-xs text-slate-600 sm:flex-1">
-                  {member.role === 'campus' ? (
-                    <span className="flex flex-wrap gap-1">
-                      {member.campusIds.map((id) => (
-                        <span key={id} className="rounded-md border border-slate-200 px-1.5 py-0.5">
-                          {campusName.get(id) ?? `Campus ${id}`}
-                        </span>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <Globe2 className="size-3.5 text-slate-400" aria-hidden />
-                      All Campuses
-                    </span>
-                  )}
-                </div>
-                <div className="w-32 text-xs text-slate-500">
-                  <span className="block">Last sign-in</span>
-                  <span className="font-medium text-slate-700">{when(member.lastLoginAt)}</span>
-                </div>
-                <div className="flex w-20 justify-end gap-1">
-                  {member.editable ? (
-                    <>
-                      <button
-                        type="button"
-                        title="Change access"
-                        aria-label={`Change access for ${member.email}`}
-                        onClick={() => {
-                          setNotice(undefined);
-                          save.reset();
-                          setDraft({
-                            email: member.email,
-                            name: member.name ?? '',
-                            designation: member.designation ?? '',
-                            mobile: member.mobile ?? '',
-                            role: member.role,
-                            campusIds: member.campusIds,
-                            existing: true,
-                          });
-                        }}
-                        className="hover:bg-brand-50 hover:text-brand-700 inline-flex size-8 items-center justify-center rounded-lg text-slate-500"
-                      >
-                        <Pencil className="size-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        title="Remove access"
-                        aria-label={`Remove access for ${member.email}`}
-                        disabled={remove.isPending}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Remove ${member.email}? They will lose access within a minute.`
-                            )
-                          ) {
-                            setNotice(undefined);
-                            remove.mutate(member.email);
-                          }
-                        }}
-                        className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="size-4" aria-hidden />
-                      </button>
-                    </>
-                  ) : (
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="truncate font-semibold">
+                        {member.name ?? member.email.split('@')[0]}
+                        {member.email === team.data.me && (
+                          <span className="ml-2 text-xs font-normal text-slate-500">(you)</span>
+                        )}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {[member.designation, member.email, member.mobile]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
                     <span
-                      className="inline-flex size-8 items-center justify-center text-slate-300"
-                      title={
-                        member.email === team.data.me
-                          ? 'You cannot change your own access'
-                          : 'Super admins cannot be changed here'
-                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                        ROLE_STYLES[member.role]
+                      )}
                     >
-                      <Lock className="size-4" aria-hidden />
+                      <Icon className="size-3.5" aria-hidden />
+                      {ROLE_LABELS[member.role]}
                     </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                    <div className="min-w-0 basis-64 text-xs text-slate-600 sm:flex-1">
+                      {member.role === 'campus' ? (
+                        <span className="flex flex-wrap gap-1">
+                          {member.campusIds.map((id) => (
+                            <span
+                              key={id}
+                              className="rounded-md border border-slate-200 px-1.5 py-0.5"
+                            >
+                              {campusName.get(id) ?? `Campus ${id}`}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <Globe2 className="size-3.5 text-slate-400" aria-hidden />
+                          All Campuses
+                        </span>
+                      )}
+                    </div>
+                    <div className="w-32 text-xs text-slate-500">
+                      <span className="block">Last sign-in</span>
+                      <span className="font-medium text-slate-700">{when(member.lastLoginAt)}</span>
+                    </div>
+                    <div className="flex w-20 justify-end gap-1">
+                      {member.editable ? (
+                        <>
+                          <button
+                            type="button"
+                            title="Change access"
+                            aria-label={`Change access for ${member.email}`}
+                            onClick={() => {
+                              setNotice(undefined);
+                              save.reset();
+                              setDraft({
+                                email: member.email,
+                                name: member.name ?? '',
+                                designation: member.designation ?? '',
+                                mobile: member.mobile ?? '',
+                                role: member.role,
+                                campusIds: member.campusIds,
+                                existing: true,
+                              });
+                            }}
+                            className="hover:bg-brand-50 hover:text-brand-700 inline-flex size-8 items-center justify-center rounded-lg text-slate-500"
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            title="Remove access"
+                            aria-label={`Remove access for ${member.email}`}
+                            disabled={remove.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Remove ${member.email}? They will lose access within a minute.`
+                                )
+                              ) {
+                                setNotice(undefined);
+                                remove.mutate(member.email);
+                              }
+                            }}
+                            className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </button>
+                        </>
+                      ) : (
+                        <span
+                          className="inline-flex size-8 items-center justify-center text-slate-300"
+                          title={
+                            member.email === team.data.me
+                              ? 'You cannot change your own access'
+                              : 'Super admins cannot be changed here'
+                          }
+                        >
+                          <Lock className="size-4" aria-hidden />
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
     </div>
   );
 }

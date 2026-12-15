@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/common/SiteFooter';
 import { VertexLogo } from '@/components/common/VertexLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ActivePill } from '@/components/motion';
+import { usePresence } from '@/hooks/usePresence';
 import { useIssues } from '@/lib/issuesApi';
 import { useLogOut, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -37,6 +38,7 @@ function RootComponent() {
   const session = useSession();
   const logOut = useLogOut();
   const user = session.data;
+  usePresence(Boolean(user));
   // Open campus issues, as a count on the Issues tab.
   const openIssues = useIssues('active', undefined, Boolean(user)).data?.openCount ?? 0;
   // The login page is the sign-in form itself; a "Staff Login" button there only repeats it.
