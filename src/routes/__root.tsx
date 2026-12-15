@@ -29,7 +29,7 @@ const NAV = [
 ] as const;
 
 const navItem =
-  'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 transition-all hover:text-brand-700 dark:hover:text-brand-300';
+  'flex shrink-0 items-center gap-1.5 rounded-full px-3 lg:max-xl:px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-all hover:text-brand-700 dark:hover:text-brand-300';
 // The white pill behind the active item slides between items (ActivePill); the item itself only
 // changes colour.
 const navItemActive = { className: 'text-brand-700 dark:text-brand-200' };
@@ -66,7 +66,7 @@ function RootComponent() {
           className="from-brand-700 via-brand-500 h-[3px] bg-gradient-to-r to-amber-400"
         />
         <div className="border-b border-slate-200/80 shadow-[0_8px_24px_-18px_rgb(15_23_42/0.35)]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 lg:flex-nowrap lg:gap-x-3 xl:gap-x-5">
             <Link
               to="/"
               className="flex shrink-0 items-center gap-3"
@@ -81,7 +81,7 @@ function RootComponent() {
             {user && (
               <nav
                 aria-label="Main"
-                className="nav-cascade isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto rounded-full bg-slate-100/80 p-1 scrollbar-none md:order-none md:mx-auto md:w-auto"
+                className="nav-cascade isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto rounded-full bg-slate-100/80 p-1 scrollbar-none md:justify-center lg:order-none lg:mx-auto lg:w-auto lg:min-w-0 lg:justify-start"
               >
                 {NAV.map(({ to, label, icon: Icon, exact }) => (
                   <Link
@@ -100,7 +100,7 @@ function RootComponent() {
                             className="bg-surface shadow-[0_1px_3px_rgb(15_23_42/0.12)] ring-1 ring-slate-200"
                           />
                         )}
-                        <Icon className="size-4 md:max-2xl:hidden" aria-hidden />
+                        <Icon className="size-4 lg:max-2xl:hidden" aria-hidden />
                         {label}
                         {to === '/issues' && openIssues > 0 && (
                           <span
@@ -117,7 +117,7 @@ function RootComponent() {
               </nav>
             )}
 
-            <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <div className="ml-auto flex shrink-0 items-center gap-1 lg:ml-0">
               {!user && !session.isPending && !onLoginPage && (
                 <Link
                   to="/login"
