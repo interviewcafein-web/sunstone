@@ -34,6 +34,8 @@ interface Member {
   addedBy: string | null;
   addedAt: number | null;
   lastLoginAt: number | null;
+  /** Last time they used Vertex (falls back to the last sign-in). */
+  lastActiveAt: number | null;
   editable: boolean;
 }
 
@@ -87,8 +89,14 @@ const field =
 
 function when(ms: number | null) {
   if (!ms) return 'Never';
+  const minutes = Math.floor((Date.now() - ms) / 60_000);
+  if (minutes < 10) return 'Active now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60 && new Date(ms).toDateString() === new Date().toDateString()) {
+    return `Today, ${new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+  }
   const days = Math.floor((Date.now() - ms) / 86_400_000);
-  if (days < 1) return 'Today';
+  if (days < 1) return 'Yesterday';
   if (days === 1) return 'Yesterday';
   if (days < 30) return `${days} days ago`;
   return new Date(ms).toLocaleDateString('en-IN', {
@@ -349,9 +357,17 @@ export default function TeamPage() {
                         </span>
                       )}
                     </div>
-                    <div className="w-32 text-xs text-slate-500">
-                      <span className="block">Last sign-in</span>
-                      <span className="font-medium text-slate-700">{when(member.lastLoginAt)}</span>
+                    <div
+                      className="w-32 text-xs text-slate-500"
+                      title={`Last sign-in: ${when(member.lastLoginAt)}`}
+                    >
+                      <span className="block">Last active</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                        {member.lastActiveAt && Date.now() - member.lastActiveAt < 10 * 60_000 && (
+                          <span aria-hidden className="size-2 rounded-full bg-emerald-500" />
+                        )}
+                        {when(member.lastActiveAt)}
+                      </span>
                     </div>
                     <div className="flex w-20 justify-end gap-1">
                       {member.editable ? (

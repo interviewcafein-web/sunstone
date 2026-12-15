@@ -59,6 +59,18 @@ async function list(viewer: Viewer): Promise<Response> {
            (extract(epoch from last_login_at) * 1000)::float8 as last_login_at
     from staff where active
     order by case role when 'super_admin' then 0 when 'hq' then 1 else 2 end, email`;
+  // When each person last used Vertex (any page, web or app), not just when they last signed
+  // in: a session lasts days, so the sign-in date alone makes active people look idle. Empty
+  // until migration 034 creates the table.
+  const seen = new Map<string, number>();
+  try {
+    const recent = await db()`
+      select email, (extract(epoch from max(last_seen)) * 1000)::float8 as last_seen
+      from staff_activity_days group by email`;
+    for (const row of recent) seen.set(String(row.email), Number(row.last_seen));
+  } catch {
+    // No activity table yet: fall back to the sign-in time.
+  }
   const me = normalizeEmail(viewer.user);
   const members = rows.map((row) => {
     const email = String(row.email);
@@ -74,6 +86,7 @@ async function list(viewer: Viewer): Promise<Response> {
       addedBy: row.added_by ? String(row.added_by) : null,
       addedAt: row.added_at,
       lastLoginAt: row.last_login_at,
+      lastActiveAt: Math.max(seen.get(email) ?? 0, Number(row.last_login_at) || 0) || null,
       editable: !superAdmin && email !== me,
     };
   });
@@ -91,6 +104,7 @@ async function list(viewer: Viewer): Promise<Response> {
         addedBy: 'built-in',
         addedAt: null,
         lastLoginAt: null,
+        lastActiveAt: seen.get(email) ?? null,
         editable: false,
       });
     }
