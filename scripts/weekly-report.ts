@@ -2,7 +2,8 @@
 // points, PRIME coding delivery (the campus page's Syllabus vs Delivery), placements, top
 // performers and who needs attention, by email and in the bell.
 //   HQ gets the all-campus report; each campus's staff get their campus's report, with every
-//   HQ member and super admin copied in.
+//   HQ member and super admin copied in. The campus reports are paused for now: see
+//   CAMPUS_REPORTS_PAUSED.
 // It uses the same model as the 360° page (src/lib/insights.ts), so the numbers match.
 //
 //   npx tsx --env-file=.env.local scripts/weekly-report.ts                         summary only
@@ -51,6 +52,9 @@ const previewTo = value('--preview-to');
 const previewCampus = value('--campus');
 const saveTo = value('--save');
 const send = args.includes('--send');
+// Paused 2026-12-19: only the all-campus report goes out (email + bell). Set to false to send
+// each campus's own report to its staff again.
+const CAMPUS_REPORTS_PAUSED = true;
 
 // --- Data: exactly what the 360° page builds, for every campus --------------------------
 
@@ -879,7 +883,7 @@ if (saveTo) {
     email: overall,
   });
   if (hqEmail) emails.push(hqEmail);
-  for (const report of campusReports) {
+  for (const report of CAMPUS_REPORTS_PAUSED ? [] : campusReports) {
     if (report.id === null) continue;
     const email = await addNotice(sql, directory, {
       title: `Weekly Report: ${report.name} (${week})`,
@@ -897,7 +901,7 @@ if (saveTo) {
   }
   const sent = await sendEmails(emails);
   console.log(
-    `Sent ${sent} weekly report emails and ${1 + campusReports.length} bell notifications.`
+    `Sent ${sent} weekly report emails and ${CAMPUS_REPORTS_PAUSED ? 1 : 1 + campusReports.length} bell notifications${CAMPUS_REPORTS_PAUSED ? ' (campus reports paused)' : ''}.`
   );
 } else {
   for (const report of campusReports) {
