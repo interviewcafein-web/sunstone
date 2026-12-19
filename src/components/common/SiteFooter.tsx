@@ -40,7 +40,14 @@ const heading = 'text-xs font-bold tracking-[0.14em] text-slate-400 uppercase';
 const link =
   'text-sm text-slate-600 transition-colors hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-300';
 
-export function SiteFooter({ signedIn }: { signedIn: boolean }) {
+/** Trainers get the short footer: the staff pages and the staff app are not theirs. */
+export function SiteFooter({
+  signedIn,
+  trainer = false,
+}: {
+  signedIn: boolean;
+  trainer?: boolean;
+}) {
   const year = new Date().getFullYear();
   return (
     <footer className="bg-surface relative mt-10 border-t border-slate-200">
@@ -48,7 +55,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
         aria-hidden
         className="from-brand-700 via-brand-500 absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r to-amber-400"
       />
-      {signedIn && (
+      {signedIn && !trainer && (
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-10 gap-y-8 px-4 pt-10 pb-8 md:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,2.2fr)]">
           <div className="col-span-2 max-w-sm md:col-span-3 lg:col-span-1">
             <Link
@@ -120,7 +127,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
       <div className="border-t border-slate-200 bg-slate-50/70 dark:bg-slate-900/40">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-xs text-slate-500">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {!signedIn && (
+            {(!signedIn || trainer) && (
               <BrandLockup logoClassName="h-4 opacity-80" primeClassName="text-[7px]" />
             )}
             <span>© {year} Sunstone · Team Vertex</span>
@@ -132,7 +139,7 @@ export function SiteFooter({ signedIn }: { signedIn: boolean }) {
             </span>
           </span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {!signedIn && (
+            {!signedIn && !trainer && (
               <Link to="/app" className="font-medium hover:text-slate-700 hover:underline">
                 Android App
               </Link>

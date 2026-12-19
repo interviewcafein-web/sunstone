@@ -140,7 +140,7 @@ export function TrainerView({
       {notice && (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10"
         >
           <CheckCircle2 className="size-4" aria-hidden />
           {notice}
@@ -149,7 +149,7 @@ export function TrainerView({
       {remove.error && <ErrorNote>{remove.error.message}</ErrorNote>}
 
       {!data.linked && (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           Your LMS account is not linked yet, so your LMS classes are not listed here. Ask HQ to
           link it on the Team page. Meanwhile, use “Add a Class Not on the LMS” for each class.
@@ -157,8 +157,8 @@ export function TrainerView({
       )}
 
       {stats.rejected.length > 0 && (
-        <section className={cn(card, 'border-red-200 p-4 dark:border-red-500/30')}>
-          <h2 className="flex items-center gap-2 font-bold text-red-800 dark:text-red-300">
+        <section className={cn(card, 'border-red-200 p-4')}>
+          <h2 className="flex items-center gap-2 font-bold text-red-800">
             <AlertTriangle className="size-4" aria-hidden />
             Sent Back to Correct ({stats.rejected.length})
           </h2>
@@ -352,7 +352,7 @@ export function LogRow({
           <span
             className={cn(
               'mt-1 block text-xs',
-              log.status === 'rejected' ? 'text-red-700 dark:text-red-300' : 'text-slate-500'
+              log.status === 'rejected' ? 'text-red-700' : 'text-slate-500'
             )}
           >
             {log.reviewerName ?? 'Campus team'}: {log.reviewNote}

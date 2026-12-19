@@ -91,7 +91,9 @@ create index if not exists class_logs_status_idx on class_logs (status, campus_i
 -- (academic year - Y) * 2 + 1 from July and + 2 from January.
 create or replace view dlv_classes as
 select l.id, l.class_date, trim(c.code) as campus_code, l.program, l.admission_year as batch_year,
-       l.section, coalesce(st.name, l.trainer_email) as trainer, s.name as curriculum,
+       -- Targets are per batch (the syllabus is), so classes are too: the real section stays
+       -- on the log for the Delivery page.
+       null::text as section, coalesce(st.name, l.trainer_email) as trainer, s.name as curriculum,
        l.topic_title as topic, t.position as topic_order, l.subtopics[1] as subtopic, l.minutes,
        l.present, l.total,
        case l.status when 'approved' then 'VERIFIED' when 'rejected' then 'REJECTED'

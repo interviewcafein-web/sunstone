@@ -95,7 +95,7 @@ export function OverviewTab({
       </dl>
 
       {missingSemesters.length > 0 && (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10">
           <BookX className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             No syllabus yet for {missingSemesters.join(', ')} ({totals.missing.length} batch
@@ -143,7 +143,7 @@ export function OverviewTab({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-800/40">
+            <thead className="bg-slate-50">
               <tr>
                 <th className={head}>Batch</th>
                 <th className={head}>Syllabus</th>
@@ -166,7 +166,7 @@ export function OverviewTab({
                   <tr
                     key={`${row.campusId}|${row.program}|${row.admissionYear}`}
                     onClick={() => setOpen(row)}
-                    className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/30"
+                    className="cursor-pointer hover:bg-slate-50"
                   >
                     <td className={cell}>
                       <span className="block font-semibold">
@@ -180,7 +180,7 @@ export function OverviewTab({
                       {row.syllabus ? (
                         row.syllabus.name
                       ) : (
-                        <span className="text-amber-700 dark:text-amber-300">None yet</span>
+                        <span className="text-amber-700">None yet</span>
                       )}
                     </td>
                     <td className={cell}>
@@ -204,7 +204,7 @@ export function OverviewTab({
                     </td>
                     <td className={cn(cell, 'text-xs tabular-nums')}>
                       {row.pending ? (
-                        <span className="text-amber-700 dark:text-amber-300">
+                        <span className="text-amber-700">
                           {row.pending} ({hoursText(row.pendingHours)})
                         </span>
                       ) : (
@@ -215,9 +215,7 @@ export function OverviewTab({
                       {row.lmsClasses ? (
                         <span
                           className={cn(
-                            logShare !== null &&
-                              logShare < 80 &&
-                              'font-semibold text-red-700 dark:text-red-300'
+                            logShare !== null && logShare < 80 && 'font-semibold text-red-700'
                           )}
                         >
                           {row.lmsLogged}/{row.lmsClasses} ({logShare}%)
@@ -254,7 +252,7 @@ export function OverviewTab({
       <TrainersTable trainers={data.trainers} termId={data.term.id} termLabel={data.term.label} />
 
       {data.unlinkedFaculty.length > 0 && (
-        <section className={cn(card, 'border-amber-200 p-4 dark:border-amber-500/30')}>
+        <section className={cn(card, 'border-amber-200 p-4')}>
           <h3 className="flex items-center gap-2 font-bold">
             <UserX className="size-4 text-amber-600" aria-hidden />
             Teaching PRIME on the LMS, but No Trainer Account Yet ({data.unlinkedFaculty.length})
@@ -283,7 +281,8 @@ export function OverviewTab({
                 <span className="font-semibold">{person.name}</span>
                 <span className="text-slate-500">
                   {' '}
-                  · {person.campuses.join(', ')} · {person.classes} classes
+                  · {person.campuses.join(', ')} · {person.classes}{' '}
+                  {person.classes === 1 ? 'class' : 'classes'}
                 </span>
               </li>
             ))}
@@ -309,12 +308,7 @@ function Tile({
 }) {
   return (
     <div className={cn(card, 'p-4')}>
-      <dd
-        className={cn(
-          'text-2xl font-bold tabular-nums',
-          tone === 'warn' && 'text-amber-600 dark:text-amber-300'
-        )}
-      >
+      <dd className={cn('text-2xl font-bold tabular-nums', tone === 'warn' && 'text-amber-600')}>
         {value}
       </dd>
       <dt className="mt-0.5 text-sm font-semibold">{label}</dt>
@@ -367,7 +361,7 @@ function TrainersTable({
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-800/40">
+          <thead className="bg-slate-50">
             <tr>
               <th className={head}>Trainer</th>
               <th className={head}>LMS Classes Logged</th>
@@ -388,7 +382,7 @@ function TrainersTable({
                   <span className="block text-xs text-slate-500">
                     {row.campuses.join(', ')}
                     {!row.linked && (
-                      <span className="ml-1 inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-300">
+                      <span className="ml-1 inline-flex items-center gap-0.5 text-amber-700">
                         <AlertTriangle className="size-3" aria-hidden />
                         LMS not linked
                       </span>
@@ -404,7 +398,7 @@ function TrainersTable({
                   className={cn(
                     cell,
                     'text-xs tabular-nums',
-                    row.overdue > 0 && 'font-semibold text-red-700 dark:text-red-300'
+                    row.overdue > 0 && 'font-semibold text-red-700'
                   )}
                 >
                   {row.overdue}

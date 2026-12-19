@@ -66,7 +66,7 @@ export function SyllabusTopics({ syllabus, logs }: { syllabus: Syllabus; logs?: 
               return (
                 <li
                   key={topic.id}
-                  className="flex flex-wrap items-baseline gap-x-3 rounded-lg px-2 py-1.5 text-sm odd:bg-slate-50 dark:odd:bg-slate-800/30"
+                  className="flex flex-wrap items-baseline gap-x-3 rounded-lg px-2 py-1.5 text-sm odd:bg-slate-50"
                 >
                   <span className="w-7 shrink-0 text-right text-xs text-slate-400 tabular-nums">
                     {topic.position}.
@@ -92,9 +92,9 @@ export function SyllabusTopics({ syllabus, logs }: { syllabus: Syllabus; logs?: 
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[11px] font-semibold',
                         done?.approved
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10'
                           : done
-                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10'
                             : 'text-slate-400'
                       )}
                     >
@@ -550,7 +550,7 @@ function SyllabusEditor({ initial, onClose }: { initial: SyllabusInput; onClose:
         {topics.length > 0 && (
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500 dark:bg-slate-800/40">
+              <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
                   <th className="w-10 px-2 py-2">#</th>
                   <th className="w-40 px-2 py-2">Unit</th>

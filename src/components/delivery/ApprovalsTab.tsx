@@ -124,7 +124,7 @@ export function ApprovalsTab({ campus }: { campus: number | undefined }) {
       {notice && (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300"
+          className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-500/10"
         >
           <Check className="size-4" aria-hidden />
           {notice}
@@ -145,7 +145,7 @@ export function ApprovalsTab({ campus }: { campus: number | undefined }) {
       ) : (
         groups.map(([group, items]) => (
           <section key={group} className={cn(card, 'overflow-hidden')}>
-            <h3 className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold dark:bg-slate-800/40">
+            <h3 className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold">
               {group} <span className="font-normal text-slate-500">· {items.length}</span>
             </h3>
             <ul className="divide-y divide-dotted divide-slate-300">
@@ -271,7 +271,7 @@ export function ApprovalsTab({ campus }: { campus: number | undefined }) {
 function LmsCheck({ log }: { log: ClassLog }) {
   if (log.lmsSessionId === null) {
     return (
-      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10">
         <AlertTriangle className="size-3" aria-hidden />
         Not on the LMS time table: an extra class
       </span>
@@ -282,9 +282,7 @@ function LmsCheck({ log }: { log: ClassLog }) {
     <span
       className={cn(
         'mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium',
-        longer
-          ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
-          : 'bg-slate-100 text-slate-600'
+        longer ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10' : 'bg-slate-100 text-slate-600'
       )}
     >
       {longer && <AlertTriangle className="size-3" aria-hidden />}

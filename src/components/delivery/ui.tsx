@@ -17,9 +17,9 @@ export const quietButton =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-slate-300 hover:text-brand-700 disabled:opacity-50';
 
 const STATUS_STYLE: Record<LogStatus, string> = {
-  pending: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
-  approved: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
-  rejected: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300',
+  pending: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10',
+  approved: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10',
+  rejected: 'bg-red-50 text-red-700 dark:bg-red-500/10',
 };
 const STATUS_ICON = { pending: Clock3, approved: CheckCircle2, rejected: Undo2 };
 
@@ -196,9 +196,9 @@ export function Stat({
       <dd
         className={cn(
           'text-2xl font-bold tabular-nums',
-          tone === 'warn' && 'text-amber-200',
-          tone === 'bad' && 'text-red-200',
-          tone === 'good' && 'text-emerald-200'
+          tone === 'warn' && 'text-amber-200 dark:text-amber-800',
+          tone === 'bad' && 'text-red-200 dark:text-red-800',
+          tone === 'good' && 'text-emerald-200 dark:text-emerald-800'
         )}
       >
         {value}

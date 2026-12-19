@@ -73,6 +73,14 @@ function RootComponent() {
       void navigate({ to: '/delivery', replace: true });
     }
   }, [trainer, pathname, navigate]);
+  // Until that redirect lands, show nothing: a staff page would ask for data a trainer may not
+  // see, and its 401 would send them to the login page instead.
+  // The page on screen can still be the old one while /delivery loads, so check both.
+  const shownPath = useRouterState({
+    select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
+  });
+  const trainerBlocked =
+    trainer && (!TRAINER_PAGES.includes(pathname) || !TRAINER_PAGES.includes(shownPath));
   const nav = trainer ? TRAINER_NAV : NAV;
   // The login page is the sign-in form itself; a "Staff Login" button there only repeats it.
   const onLoginPage = useRouterState({ select: (state) => state.location.pathname === '/login' });
@@ -193,10 +201,10 @@ function RootComponent() {
       </header>
 
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-        <Outlet />
+        {trainerBlocked ? null : <Outlet />}
       </main>
 
-      <SiteFooter signedIn={Boolean(user)} />
+      <SiteFooter signedIn={Boolean(user)} trainer={trainer} />
       {user && !onLoginPage && !trainer && <AskVertex />}
     </div>
   );

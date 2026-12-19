@@ -38,6 +38,7 @@ const API_ROUTES: Record<string, Handler> = {
   '/api/cache': lazy(() => import('./api/cache')),
   '/api/sync-sheet': lazy(() => import('./api/sync-sheet')),
   '/api/team': lazy(() => import('./api/team')),
+  '/api/delivery': lazy(() => import('./api/delivery')),
   '/api/assessments': lazy(() => import('./api/assessments')),
   '/api/notifications': lazy(() => import('./api/notifications')),
   '/api/issues': lazy(() => import('./api/issues')),

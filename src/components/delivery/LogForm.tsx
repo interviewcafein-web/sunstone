@@ -164,13 +164,13 @@ export function LogForm({
     <Dialog title={title} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {log?.status === 'rejected' && log.reviewNote && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-500/10">
             <b>Sent back by {log.reviewerName ?? 'your campus team'}:</b> {log.reviewNote}
           </p>
         )}
 
         {fromLms ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm dark:bg-slate-800/40">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm">
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-medium">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-4 text-slate-400" aria-hidden />
