@@ -60,6 +60,7 @@ const everyone: Viewer = {
   picture: null,
   role: 'super_admin',
   campusIds: null,
+  facultyIds: [],
 };
 const students = await listStudents(everyone);
 const { students: studentMetrics } = await metrics(everyone);
@@ -622,7 +623,7 @@ function deliverySection(entry: DeliveryEntry | undefined) {
     }
     if (data.unlogged && data.unlogged.classes > 0) {
       inner += `<div style="margin-top:14px;padding:10px 12px;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;font-size:13px;color:#78350f">
-  <b>Classes Not Logged Yet: ${data.unlogged.classes}</b>: PRIME coding classes in the LMS time table on days the trainer logged nothing in the tracker (${escape(
+  <b>Classes Not Logged Yet: ${data.unlogged.classes}</b>: PRIME coding classes in the LMS time table on days the trainer logged no class in Vertex (${escape(
     data.unlogged.trainers.map((trainer) => `${trainer.name} ${trainer.classes}`).join(', ')
   )}).</div>`;
     }
@@ -641,7 +642,7 @@ function deliverySection(entry: DeliveryEntry | undefined) {
   return section(
     '📚 PRIME Coding Delivery',
     inner,
-    `From the delivery tracker: allocated hours, verified, awaiting verification and still to go.${notes.length ? ` ${notes.join('; ')}.` : ''}`
+    `From trainers' class logs in Vertex, this term: hours planned in the syllabus, approved, awaiting approval and still to go.${notes.length ? ` ${notes.join('; ')}.` : ''}`
   );
 }
 
@@ -683,7 +684,7 @@ function deliveryComparison(entries: DeliveryEntry[]) {
           : '—',
       ])
     ),
-    `From the delivery tracker, furthest behind first. All campuses: ${hours(total.delivered)} of ${hours(total.allocated)} verified (${share(total.delivered, total.allocated)}%).`
+    `From trainers' class logs in Vertex this term, furthest behind first. All campuses: ${hours(total.delivered)} of ${hours(total.allocated)} verified (${share(total.delivered, total.allocated)}%).`
   );
 }
 

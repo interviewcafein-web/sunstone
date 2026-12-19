@@ -219,7 +219,7 @@ export const TOOL_SPECS: ToolSpec[] = [
     function: {
       name: 'campus_report',
       description:
-        'One campus (optionally one batch): students, PRIME Mock Tests, attendance (all classes and PRIME), AMCAT rounds, internal exams, PRIME coding delivery against allocated hours (from the delivery tracker) with trainers and classes not logged yet.',
+        'One campus (optionally one batch): students, PRIME Mock Tests, attendance (all classes and PRIME), AMCAT rounds, internal exams, PRIME coding delivery this term against the hours planned in the syllabus (from the class logs trainers fill in in Vertex, approved by the campus team) with trainers and classes not logged yet.',
       parameters: { type: 'object', properties: scopeArgs, required: ['campus'] },
     },
   },
@@ -416,7 +416,7 @@ async function campusReportTool(context: Context, args: Args): Promise<Result> {
               }
             : null,
         }
-      : 'No PRIME coding delivery recorded in the tracker for this selection.',
+      : 'No PRIME coding class logs for this selection this term.',
     batches: data.batches.map((b) => cohortLabel(b.program, b.year)),
   };
 }

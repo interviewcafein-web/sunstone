@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 
 import { type DimensionId, type GroupStats, type PainPoint, type Severity } from '@/lib/insights';
+import { termElapsed } from '@/lib/delivery';
 import { addRows, measures, stageOf, type ProgramRow } from '@/lib/programs';
 import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -128,6 +129,8 @@ export function campusIssues(groups: GroupStats[], rows: ProgramRow[]) {
     CategoryId,
     CampusIssue[]
   >;
+  // How far into the term (class logs count from its start), for the coding delivery marks.
+  const pace = termElapsed();
 
   for (const campus of campuses) {
     const group = groups.find((item) => item.key === campus);
@@ -146,18 +149,24 @@ export function campusIssues(groups: GroupStats[], rows: ProgramRow[]) {
     const found: Record<CategoryId, (Reason | null)[]> = {
       delivery: m
         ? [
-            below(
-              `Coding hours ${m.codingHours}% of target${worstBatch && worstBatch.value < (m.codingHours ?? 0) ? ` (lowest ${worstBatch.row.program} ${worstBatch.row.admission_year}: ${worstBatch.value}%)` : ''}`,
-              m.codingHours,
-              50,
-              25
-            ),
-            below(
-              `Coding syllabus ${m.codingSyllabus}% of topics taught`,
-              m.codingSyllabus,
-              40,
-              20
-            ),
+            // Coding delivery is this term's class logs: judged against how far into the term
+            // we are (half the plan by now, a quarter is high), not before two weeks in.
+            pace >= 0.08
+              ? below(
+                  `Coding hours ${m.codingHours}% of target${worstBatch && worstBatch.value < (m.codingHours ?? 0) ? ` (lowest ${worstBatch.row.program} ${worstBatch.row.admission_year}: ${worstBatch.value}%)` : ''}`,
+                  m.codingHours,
+                  Math.round(50 * pace),
+                  Math.round(25 * pace)
+                )
+              : null,
+            pace >= 0.08
+              ? below(
+                  `Coding syllabus ${m.codingSyllabus}% of topics taught`,
+                  m.codingSyllabus,
+                  Math.round(40 * pace),
+                  Math.round(20 * pace)
+                )
+              : null,
             below(`ELQ syllabus ${m.elqSyllabus}% of topics started`, m.elqSyllabus, 40, 20),
           ]
         : [],

@@ -8,7 +8,7 @@ import { forApp } from './_app';
 export const config = { runtime: 'edge' };
 
 async function handler(request: Request): Promise<Response> {
-  const viewer = await sessionViewer(request);
+  const viewer = await sessionViewer(request, { trainers: true });
   if (viewer) await recordEvent(request, viewer.user, 'logout', null);
   return json(200, { ok: true }, { 'Set-Cookie': sessionCookie(request, '', 0) });
 }

@@ -285,7 +285,7 @@ export interface CampusAmcat {
   sections: { name: string; avg: number | null; takers: number }[];
 }
 
-/** PRIME coding domain delivery against allocated hours (from the delivery tracker). */
+/** PRIME coding domain delivery against allocated hours (from trainers' class logs in Vertex, this term). */
 export interface CampusDelivery {
   allocated: number;
   planned: number;
@@ -316,7 +316,7 @@ export interface CampusDelivery {
     classes: number;
     last_class: string | null;
   }[];
-  /** Per trainer, from the tracker. */
+  /** Per trainer, from their class logs. */
   trainers: {
     name: string;
     /** Verified hours. */

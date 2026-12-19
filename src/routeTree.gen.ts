@@ -17,6 +17,7 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as AssessmentsRouteImport } from './routes/assessments'
 import { Route as CampusesRouteImport } from './routes/campuses'
 import { Route as CodingQrRouteImport } from './routes/coding-qr'
+import { Route as DeliveryRouteImport } from './routes/delivery'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as IssuesRouteImport } from './routes/issues'
 import { Route as LoginRouteImport } from './routes/login'
@@ -70,6 +71,11 @@ const CodingUsernamesLazyRoute = CodingUsernamesLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/coding-usernames.lazy').then((d) => d.Route),
 )
+const DeliveryRoute = DeliveryRouteImport.update({
+  id: '/delivery',
+  path: '/delivery',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/delivery.lazy').then((d) => d.Route))
 const InsightsRoute = InsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/assessments': typeof AssessmentsRoute
   '/campuses': typeof CampusesRoute
   '/coding-qr': typeof CodingQrRoute
+  '/delivery': typeof DeliveryRoute
   '/insights': typeof InsightsRoute
   '/issues': typeof IssuesRoute
   '/login': typeof LoginRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/assessments': typeof AssessmentsRoute
   '/campuses': typeof CampusesRoute
   '/coding-qr': typeof CodingQrRoute
+  '/delivery': typeof DeliveryRoute
   '/insights': typeof InsightsRoute
   '/issues': typeof IssuesRoute
   '/login': typeof LoginRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/assessments': typeof AssessmentsRoute
   '/campuses': typeof CampusesRoute
   '/coding-qr': typeof CodingQrRoute
+  '/delivery': typeof DeliveryRoute
   '/insights': typeof InsightsRoute
   '/issues': typeof IssuesRoute
   '/login': typeof LoginRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/assessments'
     | '/campuses'
     | '/coding-qr'
+    | '/delivery'
     | '/insights'
     | '/issues'
     | '/login'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/assessments'
     | '/campuses'
     | '/coding-qr'
+    | '/delivery'
     | '/insights'
     | '/issues'
     | '/login'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/assessments'
     | '/campuses'
     | '/coding-qr'
+    | '/delivery'
     | '/insights'
     | '/issues'
     | '/login'
@@ -279,6 +291,7 @@ export interface RootRouteChildren {
   AssessmentsRoute: typeof AssessmentsRoute
   CampusesRoute: typeof CampusesRoute
   CodingQrRoute: typeof CodingQrRoute
+  DeliveryRoute: typeof DeliveryRoute
   InsightsRoute: typeof InsightsRoute
   IssuesRoute: typeof IssuesRoute
   LoginRoute: typeof LoginRoute
@@ -344,6 +357,13 @@ declare module '@tanstack/react-router' {
       path: '/coding-usernames'
       fullPath: '/coding-usernames'
       preLoaderRoute: typeof CodingUsernamesLazyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delivery': {
+      id: '/delivery'
+      path: '/delivery'
+      fullPath: '/delivery'
+      preLoaderRoute: typeof DeliveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/insights': {
@@ -447,6 +467,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssessmentsRoute: AssessmentsRoute,
   CampusesRoute: CampusesRoute,
   CodingQrRoute: CodingQrRoute,
+  DeliveryRoute: DeliveryRoute,
   InsightsRoute: InsightsRoute,
   IssuesRoute: IssuesRoute,
   LoginRoute: LoginRoute,

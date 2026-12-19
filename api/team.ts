@@ -3,8 +3,10 @@
 //   GET  /api/team                                          members + campuses to choose from
 //   GET  /api/team?view=activity&from=YYYY-MM-DD&to=YYYY-MM-DD
 //                         sign-ins, sign-outs and days of use in that range (India dates)
-//   POST /api/team { action: 'save', email, name, designation, mobile, role, campusIds }
-//                                                                     add or change someone
+//   GET  /api/team?view=faculty   LMS faculty who taught PRIME coding classes this academic year,
+//                                 to link a trainer to their LMS account(s)
+//   POST /api/team { action: 'save', email, name, designation, mobile, role, campusIds,
+//                    facultyIds }                                     add or change someone
 //   POST /api/team { action: 'remove', email }                        end someone's access
 //
 // Super admins and HQ can add, change and remove HQ and campus staff. Nobody can change a
@@ -25,11 +27,12 @@ import { db } from './_db';
 import { notificationEmail, sendEmail, welcomeEmail } from './_email';
 import { ROLE_LABELS } from '../src/lib/roles';
 import { currentApp, forApp } from './_app';
+import { PRIME_CODING_SQL } from './_classlogs';
 
 export const config = { runtime: 'edge' };
 
 /** Roles a super admin or HQ member may give. */
-const ASSIGNABLE: Role[] = ['hq', 'campus'];
+const ASSIGNABLE: Role[] = ['hq', 'campus', 'trainer'];
 
 async function campuses() {
   const rows = await db()`
@@ -54,11 +57,12 @@ async function lockedReason(viewer: Viewer, email: string): Promise<string | nul
 
 async function list(viewer: Viewer): Promise<Response> {
   const rows = await db()`
-    select email, name, role, campus_ids, added_by, picture, designation, mobile,
+    select email, name, role, campus_ids, added_by, picture, designation, mobile, lms_faculty_ids,
            (extract(epoch from added_at) * 1000)::float8 as added_at,
            (extract(epoch from last_login_at) * 1000)::float8 as last_login_at
     from staff where active
-    order by case role when 'super_admin' then 0 when 'hq' then 1 else 2 end, email`;
+    order by case role when 'super_admin' then 0 when 'hq' then 1 when 'campus' then 2 else 3 end,
+             email`;
   // When each person last used Vertex (any page, web or app), not just when they last signed
   // in: a session lasts days, so the sign-in date alone makes active people look idle. Empty
   // until migration 034 creates the table.
@@ -83,6 +87,7 @@ async function list(viewer: Viewer): Promise<Response> {
       mobile: row.mobile ? String(row.mobile) : null,
       role: superAdmin ? 'super_admin' : row.role,
       campusIds: (row.campus_ids as number[]) ?? [],
+      facultyIds: ((row.lms_faculty_ids as number[] | null) ?? []).map(Number),
       addedBy: row.added_by ? String(row.added_by) : null,
       addedAt: row.added_at,
       lastLoginAt: row.last_login_at,
@@ -101,6 +106,7 @@ async function list(viewer: Viewer): Promise<Response> {
         mobile: null,
         role: 'super_admin',
         campusIds: [],
+        facultyIds: [],
         addedBy: 'built-in',
         addedAt: null,
         lastLoginAt: null,
@@ -110,6 +116,39 @@ async function list(viewer: Viewer): Promise<Response> {
     }
   }
   return json(200, { members, campuses: await campuses(), assignable: ASSIGNABLE, me });
+}
+
+/**
+ * LMS faculty who taught PRIME coding classes since last July (att_sessions), with where and
+ * how many, so a trainer can be linked to their LMS account(s) on the Team page.
+ */
+async function faculty(): Promise<Response> {
+  const rows = await db().query(
+    `select faculty_id as id, min(faculty) as name, array_agg(distinct campus_id) as campus_ids,
+            count(*)::int as classes, max(lecture_date)::text as last_class
+     from att_sessions
+     where faculty_id is not null and campus_id is not null and ${PRIME_CODING_SQL}
+       and lecture_date >= make_date(extract(year from current_date - interval '6 months')::int, 7, 1)
+     group by faculty_id order by min(faculty)`
+  );
+  const linked = await db()`
+    select email, name, lms_faculty_ids from staff where active and role = 'trainer'`;
+  const owner = new Map<number, string>();
+  for (const row of linked) {
+    for (const id of (row.lms_faculty_ids as number[]) ?? []) {
+      owner.set(Number(id), String(row.name ?? row.email));
+    }
+  }
+  return json(200, {
+    faculty: rows.map((row) => ({
+      id: Number(row.id),
+      name: String(row.name ?? ''),
+      campusIds: ((row.campus_ids as number[]) ?? []).map(Number),
+      classes: Number(row.classes),
+      lastClass: row.last_class ? String(row.last_class) : null,
+      linkedTo: owner.get(Number(row.id)) ?? null,
+    })),
+  });
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -184,7 +223,9 @@ async function save(viewer: Viewer, body: Record<string, unknown>): Promise<Resp
   const email = normalizeEmail(typeof body.email === 'string' ? body.email : '');
   if (!isEmail(email)) return json(400, { error: 'Enter a valid email address.' });
   const role = body.role as Role;
-  if (!ASSIGNABLE.includes(role)) return json(400, { error: 'Choose HQ or Campus access.' });
+  if (!ASSIGNABLE.includes(role)) {
+    return json(400, { error: 'Choose HQ, Campus team or Trainer access.' });
+  }
   const name =
     typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 100) : null;
 
@@ -202,27 +243,36 @@ async function save(viewer: Viewer, body: Record<string, unknown>): Promise<Resp
   if (locked) return json(403, { error: locked });
 
   let campusIds: number[] = [];
-  if (role === 'campus') {
+  if (role === 'campus' || role === 'trainer') {
     const wanted = Array.isArray(body.campusIds) ? body.campusIds.map(Number) : [];
     const known = new Set((await campuses()).map((campus) => campus.id));
     campusIds = [...new Set(wanted)].filter((id) => known.has(id));
     if (!campusIds.length) return json(400, { error: 'Choose at least one campus.' });
   }
+  // A trainer's LMS faculty account(s), so their LMS classes show up for them to log.
+  const facultyIds =
+    role === 'trainer' && Array.isArray(body.facultyIds)
+      ? [...new Set(body.facultyIds.map(Number))]
+          .filter((id) => Number.isInteger(id) && id > 0)
+          .slice(0, 5)
+      : [];
 
   // Someone new (or coming back after removal) gets the welcome email.
   const [before] = await db()`select active from staff where email = ${email}`;
   const isNew = !before?.active;
 
   await db()`
-    insert into staff (email, name, role, campus_ids, added_by, active, designation, mobile)
+    insert into staff (email, name, role, campus_ids, added_by, active, designation, mobile,
+                       lms_faculty_ids)
     values (${email}, ${name}, ${role}, ${campusIds}::int[], ${normalizeEmail(viewer.user)}, true,
-            ${designation}, ${mobile})
+            ${designation}, ${mobile}, ${facultyIds}::int[])
     on conflict (email) do update set
       name = coalesce(excluded.name, staff.name),
       designation = coalesce(excluded.designation, staff.designation),
       mobile = coalesce(excluded.mobile, staff.mobile),
       role = excluded.role,
       campus_ids = excluded.campus_ids,
+      lms_faculty_ids = excluded.lms_faculty_ids,
       active = true,
       added_by = case when staff.active then staff.added_by else excluded.added_by end,
       updated_at = now()`;
@@ -241,8 +291,13 @@ async function save(viewer: Viewer, body: Record<string, unknown>): Promise<Resp
     };
     await sendEmail({
       to: email,
-      // Converge's own welcome (its branding and address); Vertex's is about Vertex.
-      ...(currentApp() === 'converge' ? convergeWelcome(details) : welcomeEmail(details)),
+      // Converge's own welcome (its branding and address); Vertex's is about Vertex, and a
+      // trainer's about logging their classes.
+      ...(currentApp() === 'converge'
+        ? convergeWelcome(details)
+        : role === 'trainer'
+          ? trainerWelcome(details)
+          : welcomeEmail(details)),
     })
       .then(() => (welcomed = true))
       .catch((error) => console.error('[team] welcome email', error));
@@ -273,6 +328,7 @@ async function handler(request: Request): Promise<Response> {
     if (request.method === 'GET') {
       const url = new URL(request.url);
       if (url.searchParams.get('view') === 'activity') return await activity(url);
+      if (url.searchParams.get('view') === 'faculty') return await faculty();
       return await list(viewer);
     }
     if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -284,6 +340,28 @@ async function handler(request: Request): Promise<Response> {
     console.error('[team]', error);
     return json(503, { error: 'Could not update the team. Try again in a minute.' });
   }
+}
+
+/** Welcome for a trainer: what to do in Vertex and how to sign in. */
+function trainerWelcome({
+  name,
+  email,
+  campuses,
+  addedBy,
+}: {
+  name?: string | null;
+  email: string;
+  campuses: string[];
+  addedBy?: string | null;
+}) {
+  const first = name?.trim().split(/\s+/)[0];
+  return notificationEmail({
+    title: 'Log your PRIME classes in Vertex',
+    body: `${first ? `Hi ${first},` : 'Hi there,'}\n\n${addedBy ? `${addedBy} added you` : 'You have been added'} as a PRIME trainer in Sunstone PRIME Vertex, for ${campuses.join(', ')}.\n\nAfter each class, open My Classes and log it: the syllabus topic you taught, the questions solved and anything worth noting. Your classes from the LMS time table are listed for you; a class that is not on the LMS can be added too. Your campus team approves each log.\n\nSign in with ${email}: continue with Google, or enter the email and you will get a 6-digit code. No password needed.`,
+    link: '/delivery',
+    level: 'info',
+    sender: addedBy ?? null,
+  });
 }
 
 /** Welcome to Converge: who added them, what they can see, and where to sign in. */

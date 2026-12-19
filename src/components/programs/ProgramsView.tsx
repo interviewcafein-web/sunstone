@@ -467,7 +467,10 @@ function ProgramTable({
               >
                 Syllabus
               </th>
-              <th className={head} title="Verified hours / target hours (delivery tracker)">
+              <th
+                className={head}
+                title="Approved hours / planned hours (class logs in Vertex, this term)"
+              >
                 Hours
               </th>
               <th className={head}>Attendance</th>
@@ -578,8 +581,8 @@ function ProgramTable({
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Coding syllabus: topics with verified classes in the delivery tracker, out of the
-        curriculum&rsquo;s topics; hours: verified against target. ELQ syllabus: LMS topics with a
+        Coding syllabus: topics with approved class logs in Vertex this term, out of the semester
+        syllabus&rsquo;s topics; hours: approved against planned. ELQ syllabus: LMS topics with a
         test released. Attendance from the LMS timetable since July. Tests: average score of
         submissions. University exams: internal midterms and end-terms. PRIME Time: PRIME&rsquo;s
         share of all class hours. Placed: full-time / internships.

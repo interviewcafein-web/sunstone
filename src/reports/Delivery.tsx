@@ -98,7 +98,8 @@ export function DeliveryPage({ entry, label }: { entry: ReportCampusDelivery; la
     >
       <Text style={{ fontSize: 16, fontWeight: 800 }}>PRIME Coding Delivery · {entry.campus}</Text>
       <Text style={{ fontSize: 8.5, color: MUTED, marginTop: 3 }}>
-        Hours from the delivery tracker: allocated, verified, awaiting verification and still to go.
+        Hours this term from trainers' class logs in Vertex: planned, approved, awaiting approval
+        and still to go.
         {data?.syncedAt ? ` Updated ${lmsDate(data.syncedAt, true)}.` : ''}
       </Text>
 
@@ -106,7 +107,7 @@ export function DeliveryPage({ entry, label }: { entry: ReportCampusDelivery; la
         <DeliveryBody data={data} />
       ) : (
         <Text style={{ fontSize: 9, color: MUTED, marginTop: 12 }}>
-          No PRIME coding classes recorded in the tracker for this selection yet.
+          No PRIME coding class logs for this selection this term yet.
         </Text>
       )}
 
@@ -270,7 +271,7 @@ function DeliveryBody({ data }: { data: NonNullable<ReportCampusDelivery['delive
 
       {data.trainers.length > 0 && (
         <View wrap={false}>
-          <SectionTitle note="as logged in the tracker">By Trainer</SectionTitle>
+          <SectionTitle note="as logged in Vertex">By Trainer</SectionTitle>
           <View
             style={{
               flexDirection: 'row',
@@ -356,7 +357,7 @@ function DeliveryBody({ data }: { data: NonNullable<ReportCampusDelivery['delive
           <Text style={{ fontSize: 7.5, color: '#475569', marginTop: 2 }}>
             Of {formatNumber(data.unlogged.checked)} PRIME coding classes in the LMS time table (
             {lmsDate(data.unlogged.from)} – {lmsDate(data.unlogged.to)}), these were on days the
-            trainer logged nothing in the tracker:{' '}
+            trainer logged no class in Vertex:{' '}
             {data.unlogged.trainers
               .map(
                 (trainer) => `${trainer.name} ${trainer.classes} (latest ${lmsDate(trainer.last)})`
@@ -409,7 +410,7 @@ export function DeliveryComparisonPage({
     >
       <Text style={{ fontSize: 16, fontWeight: 800 }}>PRIME Coding Delivery by Campus</Text>
       <Text style={{ fontSize: 8.5, color: MUTED, marginTop: 3 }}>
-        From the delivery tracker, furthest behind first. All campuses together:{' '}
+        From trainers' class logs in Vertex this term, furthest behind first. All campuses together:{' '}
         {formatNumber(totals.delivered)} of {formatNumber(totals.allocated)} h verified (
         {share(totals.delivered, totals.allocated)}%), {formatNumber(totals.pending)} h awaiting
         verification.

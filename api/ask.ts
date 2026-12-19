@@ -35,7 +35,12 @@ const MAX_ROUNDS = 5;
 const MAX_HISTORY = 8;
 const MAX_TEXT = 2000;
 
-const ROLE_NAMES = { super_admin: 'super admin', hq: 'HQ', campus: 'campus staff' } as const;
+const ROLE_NAMES = {
+  super_admin: 'super admin',
+  hq: 'HQ',
+  campus: 'campus staff',
+  trainer: 'trainer',
+} as const;
 
 const DEFINITIONS = `Definitions:
 - Sunstone PRIME runs a placement-readiness program inside partner colleges. Vertex follows its students on five fronts:
@@ -44,8 +49,8 @@ ${DIMENSIONS.map((d) => `  - ${d.label}: ${d.measure}. Doing well from ${d.good}
   .map((zone) => `${zone.label} ${zone.rule}`)
   .join(', ')}; Not linked = no usable coding username.
 - Batch names: "B.Tech 2025–29" means admitted in 2025, finishing in 2029. Each batch has sections (A, B…).
-- PRIME coding delivery comes from the delivery tracker that trainers fill in after each class: allocated (agreed) hours per section, added up; verified hours; hours awaiting verification; still to go. "Classes not logged yet" are PRIME coding classes in the LMS time table on days the trainer logged nothing in the tracker.
-- Data is copied from the LMS and the tracker nightly (data_as_of).`;
+- PRIME coding delivery comes from the class logs trainers fill in in Vertex after each class (topic from the semester syllabus, questions solved, attendance), for the current term (January-June or July-December): hours planned in the batch's semester syllabus ("allocated"); verified = approved by the campus team; awaiting verification = waiting for approval; still to go. "Classes not logged yet" are PRIME coding classes in the LMS time table on days the trainer logged no class in Vertex.
+- LMS data is copied nightly (data_as_of); class logs are live.`;
 
 function systemPrompt(viewer: Viewer, scopeNames: string) {
   const today = new Date().toLocaleDateString('en-IN', {

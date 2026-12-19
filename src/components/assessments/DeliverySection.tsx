@@ -104,7 +104,7 @@ function SectionSyllabus({ syllabus }: { syllabus: ReturnType<typeof sectionSyll
   if (!topics.length && !other.length) {
     return (
       <p className="px-3 pb-3 text-xs text-slate-500">
-        No syllabus or classes in the tracker for this batch yet.
+        No syllabus or class logs for this batch this term yet.
       </p>
     );
   }
@@ -292,14 +292,14 @@ function TrainerRow({ trainer, peak }: { trainer: Trainer; peak: number }) {
   );
 }
 
-/** LMS PRIME coding classes on days the trainer logged nothing in the tracker. */
+/** LMS PRIME coding classes on days the trainer logged nothing in Vertex. */
 function NotLogged({ data }: { data: NonNullable<CampusDelivery['unlogged']> }) {
   const range = `${lmsDate(data.from)} – ${lmsDate(data.to)}`;
   if (!data.classes) {
     return (
       <p className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
         <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Every PRIME coding class in the LMS time table ({range}) has a tracker entry that day.
+        Every PRIME coding class in the LMS time table ({range}) has a class log that day.
       </p>
     );
   }
@@ -311,7 +311,7 @@ function NotLogged({ data }: { data: NonNullable<CampusDelivery['unlogged']> }) 
       </p>
       <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
         Of {data.checked} PRIME coding classes in the LMS time table ({range}), these were on days
-        the trainer logged nothing in the tracker.
+        the trainer logged no class in Vertex.
       </p>
       <ul className="mt-2 space-y-1 text-xs">
         {data.trainers.map((trainer) => (
@@ -360,8 +360,8 @@ export function DeliverySection({ data }: { data: CampusDelivery | null }) {
             Syllabus vs Delivery
           </h2>
           <p className="text-sm text-slate-500">
-            PRIME coding domain hours from the delivery tracker: allocated hours, and how many are
-            verified, awaiting verification and still to go.
+            PRIME coding domain hours this term from trainers' class logs in Vertex: hours planned
+            in the syllabus, and how many are approved, awaiting approval and still to go.
             {data.syncedAt && ` Updated ${lmsDate(data.syncedAt, true)}.`}
           </p>
         </div>
@@ -467,7 +467,7 @@ export function DeliverySection({ data }: { data: CampusDelivery | null }) {
               By Trainer
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Verified hours, and hours awaiting verification, as logged in the tracker.
+              Approved hours, and hours awaiting approval, from their class logs in Vertex.
             </p>
             <ul className="mt-2 divide-y divide-slate-100">
               {data.trainers.map((trainer) => (

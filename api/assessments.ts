@@ -592,10 +592,9 @@ export async function campus(campusId: number, batch: string | null) {
   };
 }
 
-// PRIME coding domain delivery (scripts/sync-delivery.ts), for one campus and batch filter.
-// Only verified classes count as delivered; durations under 1 minute or over 10 hours are
-// left out as data errors and counted separately, and so are repeat submissions of a class
-// (dlv_classes_counted leaves them out).
+// PRIME coding domain delivery this term, for one campus and batch filter: trainers' class logs
+// in Vertex (api/delivery.ts), read through the dlv_* views (migration 035). "VERIFIED" is a log
+// the campus team approved; allocated and planned hours are the batch's semester syllabus.
 const DLV_FILTER = `($2::text is null or batch_year::text = $2 or program || ':' = $2
   or program || ':' || batch_year = $2)`;
 const DLV_VALID = `minutes between 1 and 600`;
@@ -738,7 +737,8 @@ async function delivery(campusId: number, batch: string | null) {
     weeksQuery,
     topicsQuery,
     sectionTopicsQuery,
-    db()`select (select ran_at::text from sync_state where name = 'delivery') as synced`,
+    // Class logs are live (not a nightly copy): "as of" now.
+    db()`select now()::text as synced`,
   ]);
   if (!summary.allocated && !summary.classes && !summary.pending) return null;
   const unlogged = notLogged(lmsDays as LmsDay[], trackerDays as LmsDay[]);
@@ -1339,6 +1339,7 @@ export const EVERYONE: Viewer = {
   picture: null,
   role: 'hq',
   campusIds: null,
+  facultyIds: [],
 };
 
 /** Every student's metrics, grouped by campus id ("none" for no campus), for narrowing. */

@@ -5,6 +5,8 @@ import {
   Check,
   Crown,
   Globe2,
+  GraduationCap,
+  Link2,
   Loader2,
   Lock,
   Pencil,
@@ -31,6 +33,8 @@ interface Member {
   mobile: string | null;
   role: Role;
   campusIds: number[];
+  /** Trainers: their LMS faculty account(s). */
+  facultyIds: number[];
   addedBy: string | null;
   addedAt: number | null;
   lastLoginAt: number | null;
@@ -59,12 +63,13 @@ interface Draft {
   mobile: string;
   role: Role;
   campusIds: number[];
+  facultyIds: number[];
   /** Editing an existing member (their email cannot change). */
   existing: boolean;
 }
 
-async function call<T>(init?: RequestInit): Promise<T> {
-  const response = await fetch('/api/team', init);
+async function call<T>(init?: RequestInit, query = ''): Promise<T> {
+  const response = await fetch(`/api/team${query}`, init);
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.error ?? 'Something went wrong.');
   return body as T;
@@ -81,8 +86,19 @@ const ROLE_STYLES: Record<Role, string> = {
   super_admin: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   hq: 'bg-brand-100 text-brand-800 dark:bg-brand-900/60 dark:text-brand-200',
   campus: 'bg-slate-100 text-slate-700',
+  trainer: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
 };
-const ROLE_ICONS = { super_admin: Crown, hq: Globe2, campus: Building2 };
+const ROLE_ICONS = { super_admin: Crown, hq: Globe2, campus: Building2, trainer: GraduationCap };
+
+/** LMS faculty who taught PRIME coding classes this academic year (api/team.ts?view=faculty). */
+interface Faculty {
+  id: number;
+  name: string;
+  campusIds: number[];
+  classes: number;
+  lastClass: string | null;
+  linkedTo: string | null;
+}
 
 const field =
   'focus-visible:outline-brand-500 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 disabled:bg-slate-50 disabled:text-slate-500';
@@ -131,7 +147,8 @@ export default function TeamPage() {
         designation: value.designation,
         mobile: value.mobile,
         role: value.role,
-        campusIds: value.role === 'campus' ? value.campusIds : [],
+        campusIds: value.role === 'campus' || value.role === 'trainer' ? value.campusIds : [],
+        facultyIds: value.role === 'trainer' ? value.facultyIds : [],
       }),
     onSuccess: (result, value) => {
       setNotice(
@@ -181,7 +198,7 @@ export default function TeamPage() {
   const { members, campuses, assignable } = team.data;
   const counts = members.reduce<Record<Role, number>>(
     (total, member) => ({ ...total, [member.role]: total[member.role] + 1 }),
-    { super_admin: 0, hq: 0, campus: 0 }
+    { super_admin: 0, hq: 0, campus: 0, trainer: 0 }
   );
 
   return (
@@ -197,7 +214,7 @@ export default function TeamPage() {
             </h1>
             <p className="text-brand-100 blur-sub mt-2 max-w-2xl text-sm">
               Everyone signs in with Google or an emailed code. HQ sees every campus; campus teams
-              see only their campuses.
+              see only their campuses; trainers only log their classes.
             </p>
           </div>
           <button
@@ -212,6 +229,7 @@ export default function TeamPage() {
                 mobile: '',
                 role: 'campus',
                 campusIds: [],
+                facultyIds: [],
                 existing: false,
               });
             }}
@@ -221,8 +239,8 @@ export default function TeamPage() {
             Add person
           </button>
         </div>
-        <dl className="relative mt-6 grid grid-cols-3 gap-3">
-          {(['super_admin', 'hq', 'campus'] as Role[]).map((role) => {
+        <dl className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(['super_admin', 'hq', 'campus', 'trainer'] as Role[]).map((role) => {
             const Icon = ROLE_ICONS[role];
             return (
               <div key={role} className="rounded-xl border border-white/15 bg-white/10 p-3">
@@ -339,7 +357,7 @@ export default function TeamPage() {
                       {ROLE_LABELS[member.role]}
                     </span>
                     <div className="min-w-0 basis-64 text-xs text-slate-600 sm:flex-1">
-                      {member.role === 'campus' ? (
+                      {member.role === 'campus' || member.role === 'trainer' ? (
                         <span className="flex flex-wrap gap-1">
                           {member.campusIds.map((id) => (
                             <span
@@ -349,6 +367,24 @@ export default function TeamPage() {
                               {campusName.get(id) ?? `Campus ${id}`}
                             </span>
                           ))}
+                          {member.role === 'trainer' && (
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5',
+                                member.facultyIds.length
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                  : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+                              )}
+                              title={
+                                member.facultyIds.length
+                                  ? `LMS faculty id ${member.facultyIds.join(', ')}`
+                                  : 'Not linked to an LMS faculty account: their LMS classes do not show up for them'
+                              }
+                            >
+                              <Link2 className="size-3" aria-hidden />
+                              {member.facultyIds.length ? 'LMS Linked' : 'LMS Not Linked'}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1">
@@ -386,6 +422,7 @@ export default function TeamPage() {
                                 mobile: member.mobile ?? '',
                                 role: member.role,
                                 campusIds: member.campusIds,
+                                facultyIds: member.facultyIds ?? [],
                                 existing: true,
                               });
                             }}
@@ -553,7 +590,7 @@ function MemberForm({
 
       <fieldset>
         <legend className="mb-1.5 text-xs font-medium text-slate-600">Access</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 sm:grid-cols-3">
           {assignable.map((role) => {
             const Icon = ROLE_ICONS[role];
             const selected = draft.role === role;
@@ -594,7 +631,7 @@ function MemberForm({
         </div>
       </fieldset>
 
-      {draft.role === 'campus' && (
+      {(draft.role === 'campus' || draft.role === 'trainer') && (
         <fieldset>
           <legend className="mb-1.5 flex w-full items-center justify-between text-xs font-medium text-slate-600">
             <span>Campuses ({draft.campusIds.length} chosen)</span>
@@ -639,6 +676,8 @@ function MemberForm({
         </fieldset>
       )}
 
+      {draft.role === 'trainer' && <FacultyPicker draft={draft} onChange={onChange} />}
+
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -663,5 +702,96 @@ function MemberForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Links a trainer to their LMS faculty account(s), so their PRIME classes on the LMS time table
+ * show up for them to log. Faculty at the chosen campuses first; a name search finds the rest.
+ */
+function FacultyPicker({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) {
+  const faculty = useQuery({
+    queryKey: ['team', 'faculty'],
+    queryFn: () => call<{ faculty: Faculty[] }>({ method: 'GET' }, '?view=faculty'),
+    staleTime: 10 * 60_000,
+  });
+  const [filter, setFilter] = useState('');
+  const wanted = filter.toLowerCase().trim();
+  const all = faculty.data?.faculty ?? [];
+  const shown = all
+    .filter((person) =>
+      wanted
+        ? person.name.toLowerCase().includes(wanted) || String(person.id) === wanted
+        : draft.facultyIds.includes(person.id) ||
+          person.campusIds.some((id) => draft.campusIds.includes(id))
+    )
+    .slice(0, 60);
+  const toggle = (id: number) =>
+    onChange({
+      ...draft,
+      facultyIds: draft.facultyIds.includes(id)
+        ? draft.facultyIds.filter((value) => value !== id)
+        : [...draft.facultyIds, id],
+    });
+
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-medium text-slate-600">
+        LMS faculty account ({draft.facultyIds.length} linked): their PRIME coding classes on the
+        LMS time table are listed for them to log
+      </legend>
+      <div className="relative mb-2">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+          aria-hidden
+        />
+        <input
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="Find by name (faculty at the chosen campuses are listed below)"
+          aria-label="Find an LMS faculty account"
+          className={cn(field, 'pl-9')}
+        />
+      </div>
+      <div className="grid max-h-56 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-1.5 sm:grid-cols-2">
+        {faculty.isPending && <p className="p-2 text-sm text-slate-500">Loading LMS faculty…</p>}
+        {faculty.isError && <p className="p-2 text-sm text-red-700">{faculty.error.message}</p>}
+        {shown.map((person) => {
+          const checked = draft.facultyIds.includes(person.id);
+          const elsewhere = person.linkedTo && !checked;
+          return (
+            <label
+              key={person.id}
+              className={cn(
+                'flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-sm',
+                checked ? 'bg-brand-50 dark:bg-brand-900/30' : 'hover:bg-slate-50'
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => toggle(person.id)}
+                className="accent-brand-700 mt-0.5 size-4"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{person.name}</span>
+                <span className="block text-xs text-slate-500">
+                  LMS id {person.id} · {person.classes} PRIME classes
+                  {person.lastClass ? ` · last ${person.lastClass}` : ''}
+                  {elsewhere ? ` · linked to ${person.linkedTo}` : ''}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+        {faculty.isSuccess && !shown.length && (
+          <p className="p-2 text-sm text-slate-500">
+            {wanted
+              ? 'No LMS faculty matches.'
+              : 'Choose a campus, or search by name. A trainer with no LMS classes can still log extra classes.'}
+          </p>
+        )}
+      </div>
+    </fieldset>
   );
 }

@@ -1,5 +1,7 @@
 // Copies PRIME coding domain delivery from the delivery tracker (a separate Supabase Postgres)
-// into Vertex: classes taught (date, campus, batch, section, trainer, topic, hours, problems
+// into the trk_* tables, kept behind the scenes: since migration 035 Vertex shows its own class
+// logs (dlv_* are views over them), not the tracker. What the copy holds:
+// classes taught (date, campus, batch, section, trainer, topic, hours, problems
 // solved, status), allocated hours per campus/batch/section, and each curriculum's topics in
 // order. Read-only on the tracker; replaces the previous copy in one transaction. Classes submitted more than
 // once are flagged `duplicate` (all but the first), as the tracker's own totals count them once.
@@ -104,12 +106,12 @@ const topicRows = topics.flatMap((row) => [
 ]);
 const sql = neon(target);
 await sql.transaction([
-  sql`delete from dlv_classes`,
-  sql`delete from dlv_targets`,
-  sql`delete from dlv_topics`,
+  sql`delete from trk_classes`,
+  sql`delete from trk_targets`,
+  sql`delete from trk_topics`,
   ...batchInserts(
     sql,
-    'dlv_classes',
+    'trk_classes',
     classes.map((row) => ({
       id: row.id,
       class_date: row.class_date,
@@ -132,7 +134,7 @@ await sql.transaction([
   ),
   ...batchInserts(
     sql,
-    'dlv_targets',
+    'trk_targets',
     targets.map((row) => ({
       campus_code: place(row).campus,
       program: place(row).program,
@@ -145,7 +147,7 @@ await sql.transaction([
   ),
   ...batchInserts(
     sql,
-    'dlv_topics',
+    'trk_topics',
     topicRows.map((row) => ({
       curriculum: row.curriculum,
       program: row.program,

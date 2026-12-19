@@ -146,36 +146,50 @@ export function ProfileMenu({ user, onLogOut }: { user: SessionInfo; onLogOut: (
                   Manage Team
                 </Link>
               )}
-              <button
-                type="button"
-                role="menuitem"
-                className={item}
-                onClick={() => {
-                  setOpen(false);
-                  const go = () =>
-                    window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'home' }));
-                  if (window.location.pathname === '/') go();
-                  else {
-                    void navigate({ to: '/' });
-                    setTimeout(go, 1200);
-                  }
-                }}
-              >
-                <Compass className="size-4 text-slate-500" aria-hidden />
-                Take the tour
-              </button>
-              <Link to="/verify" role="menuitem" className={item} onClick={() => setOpen(false)}>
-                <ShieldCheck className="size-4 text-slate-500" aria-hidden />
-                Verify Coding Profiles
-              </Link>
-              <Link to="/coding-qr" role="menuitem" className={item} onClick={() => setOpen(false)}>
-                <QrCode className="size-4 text-slate-500" aria-hidden />
-                Coding Profile QR
-              </Link>
-              <Link to="/app" role="menuitem" className={item} onClick={() => setOpen(false)}>
-                <Smartphone className="size-4 text-slate-500" aria-hidden />
-                Get the Android App
-              </Link>
+              {user.role !== 'trainer' && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={item}
+                    onClick={() => {
+                      setOpen(false);
+                      const go = () =>
+                        window.dispatchEvent(new CustomEvent(REPLAY_EVENT, { detail: 'home' }));
+                      if (window.location.pathname === '/') go();
+                      else {
+                        void navigate({ to: '/' });
+                        setTimeout(go, 1200);
+                      }
+                    }}
+                  >
+                    <Compass className="size-4 text-slate-500" aria-hidden />
+                    Take the tour
+                  </button>
+                  <Link
+                    to="/verify"
+                    role="menuitem"
+                    className={item}
+                    onClick={() => setOpen(false)}
+                  >
+                    <ShieldCheck className="size-4 text-slate-500" aria-hidden />
+                    Verify Coding Profiles
+                  </Link>
+                  <Link
+                    to="/coding-qr"
+                    role="menuitem"
+                    className={item}
+                    onClick={() => setOpen(false)}
+                  >
+                    <QrCode className="size-4 text-slate-500" aria-hidden />
+                    Coding Profile QR
+                  </Link>
+                  <Link to="/app" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                    <Smartphone className="size-4 text-slate-500" aria-hidden />
+                    Get the Android App
+                  </Link>
+                </>
+              )}
               <div className="my-1 border-t border-slate-100" />
               <button
                 type="button"

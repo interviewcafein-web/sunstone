@@ -10,7 +10,7 @@
 // the viewer's campuses on each request.
 //
 // Where each number comes from:
-//   Coding syllabus and hours  the delivery tracker copy (dlv_*): topics with verified classes out
+//   Coding syllabus and hours  trainers' class logs this term (dlv_* views): topics with approved classes out
 //                              of the curriculum's topics; verified hours against target hours
 //   ELQ syllabus and hours     the ELQ copy (api/_elq.ts): LMS topics with a test out; timetable
 //                              hours
@@ -61,7 +61,7 @@ export interface ProgramRow {
   students: number;
   coding: {
     classes: ClassSums;
-    /** Delivery tracker: target and verified hours (all sections), topics taught / in the syllabus. */
+    /** Class logs this term: planned and approved hours (all sections), topics taught / in the syllabus. */
     target_hours: number;
     verified_hours: number;
     topics_done: number;
@@ -180,7 +180,7 @@ export async function programRows(): Promise<{ rows: ProgramRow[]; syncedAt: str
        where not p.withdrawn
        group by 1, 2, 3`
       ),
-      // The delivery tracker by campus code, program and batch: hours and topics.
+      // Class logs this term by campus code, program and batch: hours and topics.
       db()`select id, trim(code) as code from campuses where code is not null`,
       db()`select campus_code, program, batch_year, sum(planned_hours)::int as planned
            from dlv_targets group by 1, 2, 3`,

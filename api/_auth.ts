@@ -91,9 +91,12 @@ export const isEmail = (value: string) => EMAIL.test(value);
 // --- Roles -----------------------------------------------------------------------------
 //   super_admin  every campus; manages HQ and campus staff. Built in, see below.
 //   hq           every campus; manages HQ and campus staff (not super admins).
-//   campus       only the campuses in its campus_ids; manages nobody.
+//   campus       only the campuses in its campus_ids; manages nobody; approves class logs there.
+//   trainer      logs the classes they teach at the campuses in its campus_ids (api/delivery.ts)
+//                and sees nothing else: sessionViewer treats them as signed out everywhere
+//                except where the caller asks for trainers ({ trainers: true }).
 
-export type Role = 'super_admin' | 'hq' | 'campus';
+export type Role = 'super_admin' | 'hq' | 'campus' | 'trainer';
 
 /** Always super admins, whatever the staff table says; they cannot be removed in the app. */
 export const BUILT_IN_SUPER_ADMINS = ['93mishra@gmail.com'];
@@ -103,8 +106,10 @@ export interface StaffAccess {
   name: string | null;
   /** Google profile photo (staff who signed in with Google). */
   picture: string | null;
-  /** LMS campus ids (students.campus_id); used only for the campus role. */
+  /** LMS campus ids (students.campus_id); used for the campus and trainer roles. */
   campusIds: number[];
+  /** Trainers: their LMS faculty accounts (att_sessions.faculty_id). */
+  facultyIds: number[];
 }
 
 // Staff lookups are cached briefly per server instance: every API call checks the session,
@@ -124,13 +129,15 @@ export async function staffAccess(email: string): Promise<StaffAccess | null> {
   let access: StaffAccess | null = null;
   if (process.env.DATABASE_URL) {
     const [row] = await db()`
-      select name, role, campus_ids, picture from staff where email = ${address} and active`;
+      select name, role, campus_ids, picture, lms_faculty_ids from staff
+      where email = ${address} and active`;
     if (row) {
       access = {
         role: row.role as Role,
         name: row.name ? String(row.name) : null,
         picture: row.picture ? String(row.picture) : null,
         campusIds: (row.campus_ids as number[]) ?? [],
+        facultyIds: ((row.lms_faculty_ids as number[] | undefined) ?? []).map(Number),
       };
     }
   }
@@ -140,12 +147,13 @@ export async function staffAccess(email: string): Promise<StaffAccess | null> {
       name: access?.name ?? null,
       picture: access?.picture ?? null,
       campusIds: [],
+      facultyIds: [],
     };
   } else if (
     !access &&
     (process.env.STAFF_EMAILS ?? '').split(',').map(normalizeEmail).includes(address)
   ) {
-    access = { role: 'hq', name: null, picture: null, campusIds: [] };
+    access = { role: 'hq', name: null, picture: null, campusIds: [], facultyIds: [] };
   }
   staffCache.set(address, { access, at: Date.now() });
   return access;
@@ -251,11 +259,17 @@ export interface Viewer {
   role: Role;
   /** The campuses they may see; null means every campus. */
   campusIds: number[] | null;
+  /** Trainers: their LMS faculty accounts. Empty for everyone else. */
+  facultyIds: number[];
 }
 
 /** The signed-in person from the request's cookie, if it is genuine, not expired, and the
- *  account still has access. Password accounts (the bootstrap logins) count as HQ. */
-export async function sessionViewer(request: Request): Promise<Viewer | null> {
+ *  account still has access. Password accounts (the bootstrap logins) count as HQ. Trainers
+ *  count as signed out unless `trainers` is set: only their own pages ask for them. */
+export async function sessionViewer(
+  request: Request,
+  { trainers = false }: { trainers?: boolean } = {}
+): Promise<Viewer | null> {
   if (!canSignSessions()) return null;
   // The website sends the session as a cookie; the Vertex mobile app as a Bearer token.
   const session = await unsign<Session>(
@@ -266,16 +280,25 @@ export async function sessionViewer(request: Request): Promise<Viewer | null> {
     if (session.m === 'google' || session.m === 'otp') {
       const access = await staffAccess(session.u);
       if (!access) return null;
+      if (access.role === 'trainer' && !trainers) return null;
       return {
         user: session.u,
         name: access.name,
         picture: access.picture,
         role: access.role,
-        campusIds: access.role === 'campus' ? access.campusIds : null,
+        campusIds: access.role === 'campus' || access.role === 'trainer' ? access.campusIds : null,
+        facultyIds: access.role === 'trainer' ? access.facultyIds : [],
       };
     }
     if (accounts().has(session.u) && (await passwordLoginEnabled())) {
-      return { user: session.u, name: null, picture: null, role: 'hq', campusIds: null };
+      return {
+        user: session.u,
+        name: null,
+        picture: null,
+        role: 'hq',
+        campusIds: null,
+        facultyIds: [],
+      };
     }
     return null;
   } catch {

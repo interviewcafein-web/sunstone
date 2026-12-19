@@ -1,5 +1,16 @@
-import { Link, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
-import { BriefcaseBusiness, Building2, Flag, House, Library, LogIn, Users } from 'lucide-react';
+import { useEffect } from 'react';
+import { Link, Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+  BriefcaseBusiness,
+  Building2,
+  ClipboardCheck,
+  ClipboardPen,
+  Flag,
+  House,
+  Library,
+  LogIn,
+  Users,
+} from 'lucide-react';
 
 import { AskVertex } from '@/components/ask/AskVertex';
 import { AppBanner } from '@/components/common/AppBanner';
@@ -11,6 +22,7 @@ import { VertexLogo } from '@/components/common/VertexLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ActivePill } from '@/components/motion';
 import { usePresence } from '@/hooks/usePresence';
+import { useDeliveryCount } from '@/lib/delivery';
 import { useIssues } from '@/lib/issuesApi';
 import { useLogOut, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -23,10 +35,17 @@ const NAV = [
   { to: '/', label: 'Home', icon: House, exact: true },
   { to: '/students', label: 'Students', icon: Users, exact: false },
   { to: '/campuses', label: 'Campuses', icon: Building2, exact: false },
+  { to: '/delivery', label: 'Delivery', icon: ClipboardCheck, exact: false },
   { to: '/placements', label: 'Placements', icon: BriefcaseBusiness, exact: false },
   { to: '/issues', label: 'Issues', icon: Flag, exact: false },
   { to: '/resources', label: 'Resources', icon: Library, exact: false },
 ] as const;
+
+/** Trainers see only their own classes (and their profile). */
+const TRAINER_NAV = [
+  { to: '/delivery', label: 'My Classes', icon: ClipboardPen, exact: false },
+] as const;
+const TRAINER_PAGES = ['/delivery', '/account', '/login', '/privacy'];
 
 const navItem =
   'flex shrink-0 items-center gap-1.5 rounded-full px-3 lg:max-xl:px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-all hover:text-brand-700 dark:hover:text-brand-300';
@@ -38,9 +57,23 @@ function RootComponent() {
   const session = useSession();
   const logOut = useLogOut();
   const user = session.data;
+  const trainer = user?.role === 'trainer';
   usePresence(Boolean(user));
   // Open campus issues, as a count on the Issues tab.
-  const openIssues = useIssues('active', undefined, Boolean(user)).data?.openCount ?? 0;
+  const openIssues = useIssues('active', undefined, Boolean(user) && !trainer).data?.openCount ?? 0;
+  // Class logs waiting for approval (campus team, HQ), or a trainer's logs sent back.
+  const delivery = useDeliveryCount(Boolean(user)).data;
+  const deliveryBadge = (trainer ? delivery?.rejected : delivery?.pending) ?? 0;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  // A trainer who opens any other page (a bookmark, the home page after signing in) goes to
+  // their classes: the staff pages have nothing for them.
+  useEffect(() => {
+    if (trainer && !TRAINER_PAGES.includes(pathname)) {
+      void navigate({ to: '/delivery', replace: true });
+    }
+  }, [trainer, pathname, navigate]);
+  const nav = trainer ? TRAINER_NAV : NAV;
   // The login page is the sign-in form itself; a "Staff Login" button there only repeats it.
   const onLoginPage = useRouterState({ select: (state) => state.location.pathname === '/login' });
   // The student form stands alone: no staff header, menu, banner or Ask button.
@@ -83,7 +116,7 @@ function RootComponent() {
                 aria-label="Main"
                 className="nav-cascade isolate order-last -mx-1 flex w-full gap-1 overflow-x-auto rounded-full bg-slate-100/80 p-1 scrollbar-none md:justify-center lg:order-none lg:mx-auto lg:w-auto lg:min-w-0 lg:justify-start"
               >
-                {NAV.map(({ to, label, icon: Icon, exact }) => (
+                {nav.map(({ to, label, icon: Icon, exact }) => (
                   <Link
                     key={to}
                     to={to}
@@ -110,6 +143,19 @@ function RootComponent() {
                             {openIssues > 99 ? '99+' : openIssues}
                           </span>
                         )}
+                        {to === '/delivery' && deliveryBadge > 0 && (
+                          <span
+                            key={deliveryBadge}
+                            title={
+                              trainer
+                                ? 'Class logs sent back to correct'
+                                : 'Class logs waiting for your approval'
+                            }
+                            className="animate-pop rounded-full bg-red-500 px-1.5 text-[10px] leading-4 font-bold text-white"
+                          >
+                            {deliveryBadge > 99 ? '99+' : deliveryBadge}
+                          </span>
+                        )}
                       </>
                     )}
                   </Link>
@@ -132,9 +178,11 @@ function RootComponent() {
               </span>
               {user && (
                 <>
-                  <span data-tour="bell" className="inline-flex">
-                    <NotificationBell />
-                  </span>
+                  {!trainer && (
+                    <span data-tour="bell" className="inline-flex">
+                      <NotificationBell />
+                    </span>
+                  )}
                   <span aria-hidden className="mx-1 h-6 w-px bg-slate-200" />
                   <ProfileMenu user={user} onLogOut={logOut} />
                 </>
@@ -149,7 +197,7 @@ function RootComponent() {
       </main>
 
       <SiteFooter signedIn={Boolean(user)} />
-      {user && !onLoginPage && <AskVertex />}
+      {user && !onLoginPage && !trainer && <AskVertex />}
     </div>
   );
 }

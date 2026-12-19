@@ -135,9 +135,10 @@ export default function DeliveryTab({ data, search, setSearch, scope }: TabProps
       <>
         {sectionSelect && <div>{sectionSelect}</div>}
         <div className={cn(panel, 'border-dashed p-8 text-center')}>
-          <p className="font-semibold text-slate-700">No Classes in the Delivery Tracker Here</p>
+          <p className="font-semibold text-slate-700">No Class Logs Here This Term</p>
           <p className="mt-1 text-sm text-slate-500">
-            Sections show once the tracker has targets or classes for this campus and batch.
+            Batches show once there is a syllabus for their semester or trainers log classes in
+            Vertex.
           </p>
         </div>
       </>
@@ -148,8 +149,8 @@ export default function DeliveryTab({ data, search, setSearch, scope }: TabProps
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-500">
-          From the delivery tracker{updated ? `, updated ${updated}` : ''}. Verified classes of 1
-          minute to 10 hours count as taught; repeat entries are left out.
+          From trainers' class logs in Vertex, this term{updated ? `, as of ${updated}` : ''}.
+          Classes approved by the campus team count as taught.
         </p>
         {sectionSelect}
       </div>
@@ -533,7 +534,7 @@ function SectionTopics({
   if (!mine.length && !logged.length)
     return (
       <p className="text-sm text-slate-500">
-        No syllabus or classes in the tracker for this section yet.
+        No syllabus or class logs for this section this term yet.
       </p>
     );
   return (
@@ -699,7 +700,7 @@ function Topics({
     return (
       <section className={cn(panel, 'p-5')}>
         <Title icon={BookOpenCheck} title="Topic-wise Syllabus Coverage" />
-        <p className="text-sm text-slate-500">No syllabus in the tracker for these batches.</p>
+        <p className="text-sm text-slate-500">No syllabus for these batches' semester yet.</p>
       </section>
     );
   }
@@ -1153,7 +1154,7 @@ function Trainers({
       <Title
         icon={UserRound}
         title="Trainer-wise Delivery"
-        description="Classes each trainer logged in the tracker at each college, and how many were verified."
+        description="Classes each trainer logged in Vertex at each college this term, and how many were approved."
         aside={
           <ExportButtons
             name={`prime-coding-trainers-${scope}`}

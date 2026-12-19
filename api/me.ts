@@ -17,7 +17,7 @@ const text = (value: unknown, max: number) =>
     : null;
 
 async function handler(request: Request): Promise<Response> {
-  const viewer = await sessionViewer(request);
+  const viewer = await sessionViewer(request, { trainers: true });
   if (!viewer) return json(401, { error: 'Not logged in' });
   const email = normalizeEmail(viewer.user);
   const hasProfile = Boolean(process.env.DATABASE_URL) && email.includes('@');

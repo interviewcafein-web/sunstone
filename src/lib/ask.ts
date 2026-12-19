@@ -166,7 +166,7 @@ export const QUICK_QUESTIONS: QuickQuestion[] = [
           : '- **Internal Exams:** none yet',
         typeof d === 'object' && d
           ? `- **PRIME Coding Delivery:** ${d.verified_hours} of ${d.allocated_hours} h verified (${cell(d.verified_pct, '%')}), ${d.awaiting_verification_hours} h awaiting, ${d.still_to_go_hours} h to go`
-          : '- **PRIME Coding Delivery:** nothing recorded in the tracker',
+          : '- **PRIME Coding Delivery:** no class logs this term',
       ];
       if (typeof d === 'object' && d?.classes_not_logged_yet?.classes) {
         lines.push(`- **Classes Not Logged Yet:** ${d.classes_not_logged_yet.classes}`);

@@ -4,8 +4,8 @@
 //
 // The per-student rows are saved once as a snapshot for everyone ('coding') and narrowed to the
 // viewer's campuses on each request; the page works out its numbers from them, so the pass mark
-// and the filters change without another request. Delivery comes from the tracker copy
-// (dlv_*, read-only, synced by scripts/sync-delivery.ts) and is small enough to read each time.
+// and the filters change without another request. Delivery comes from the class logs
+// (dlv_* views over trainers' class logs in Vertex, migration 035) and is small enough to read each time.
 
 import { type Viewer } from './_auth';
 import { PROGRAM_RANK, db, together } from './_db';
@@ -315,7 +315,8 @@ export async function deliveryReport(campusIds: number[] | null) {
        group by 1, 2, 3, 4, 5`,
       [codes]
     ),
-    db()`select ran_at::text as ran_at from sync_state where name = 'delivery'`,
+    // Class logs are live, not a nightly copy.
+    db()`select now()::text as ran_at`,
   ]);
   return {
     sections,
